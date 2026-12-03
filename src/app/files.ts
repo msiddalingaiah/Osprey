@@ -19,12 +19,12 @@ interface FsWindow {
 export type OpenKind = 'project' | 'library' | 'eagle';
 export const OPEN_EXTENSIONS: Record<OpenKind, string[]> = {
   project: ['.osprey'],
-  library: ['.ospreylib'],
+  library: ['.ospreylib', '.lbr'],
   eagle: ['.sch', '.brd', '.lbr'],
 };
 const PICKER_TYPES: Record<OpenKind, object[]> = {
   project: [{ description: 'Osprey project', accept: { 'application/octet-stream': OPEN_EXTENSIONS.project } }],
-  library: [{ description: 'Osprey library', accept: { 'application/octet-stream': OPEN_EXTENSIONS.library } }],
+  library: [{ description: 'Osprey or Eagle library', accept: { 'application/octet-stream': OPEN_EXTENSIONS.library } }],
   eagle: [{ description: 'Eagle schematic and board (select both), or library', accept: { 'application/octet-stream': OPEN_EXTENSIONS.eagle } }],
 };
 const SAVE_TYPES = {
@@ -51,6 +51,26 @@ export type { FileHandle };
 
 export function canPickFiles(): boolean {
   return isNative() || typeof (window as FsWindow).showOpenFilePicker === 'function';
+}
+
+/**
+ * Open a hidden <input type=file>'s chooser. In the native app the webview's own chooser
+ * doesn't honour the input's accept list (only .osprey files could be chosen), so the app's
+ * dialog is shown with the input's extensions, and what's chosen is handed to the input as
+ * if picked there: its files set, and a change event.
+ */
+export async function chooseFiles(input: HTMLInputElement, description: string): Promise<void> {
+  if (!isNative()) {
+    input.click();
+    return;
+  }
+  const extensions = input.accept.split(',').map((x) => x.trim()).filter(Boolean);
+  const handles = await nativePickFiles(description, { description, extensions }, input.multiple);
+  if (!handles.length) return;
+  const dt = new DataTransfer();
+  for (const h of handles) dt.items.add(await h.getFile());
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change'));
 }
 
 /**

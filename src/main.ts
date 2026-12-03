@@ -3,7 +3,7 @@
 import { Editor, subject, type CornerDrag, type LineEndDrag, type MoveSession, type PlaceSession, type PourSession, type RouteSession, type ViaSession, type WireSession } from './app/editor';
 import { edgeMiddle } from './edit/pours';
 import { layerNumber } from './model/layers';
-import { canPickFiles, OPEN_EXTENSIONS, pickFiles, saveFile, saveToFolder, type FileHandle, type FolderHandle, type OpenKind } from './app/files';
+import { canPickFiles, chooseFiles, OPEN_EXTENSIONS, pickFiles, saveFile, saveToFolder, type FileHandle, type FolderHandle, type OpenKind } from './app/files';
 import { Commands, type Command } from './app/commands';
 import { MenuBar } from './app/menus';
 import { openPalette, showDialog, showShortcuts } from './app/palette';
@@ -383,6 +383,8 @@ function openSources(sources: SourceFile[], initialView?: ViewKind): void {
 }
 
 /** File ▸ Open project, Open library, Import Eagle: the open dialog, showing only that kind of file. */
+const fileError = (e: unknown) => showError(`Could not open file: ${e instanceof Error ? e.message : String(e)}`);
+
 async function openViaDialog(kind: OpenKind): Promise<void> {
   if (!confirmDiscard()) return;
   if (!canPickFiles()) {
@@ -1470,7 +1472,7 @@ copyFrom.addEventListener('change', async () => {
   if (v === 'open') {
     // The file chosen starts copying; until then, nothing changes.
     copyFrom.value = '';
-    copyInput.click();
+    void chooseFiles(copyInput, 'Osprey or Eagle library, or project').catch(fileError);
     return;
   }
   try {
@@ -2700,7 +2702,7 @@ function stopPlacing(announce = false): void {
 
 partsSource.addEventListener('change', () => {
   if (partsSource.value === 'open') {
-    lbrInput.click();
+    void chooseFiles(lbrInput, 'Osprey or Eagle library').catch(fileError);
     partsSource.value = PROJECT_SOURCE;
   }
   chosen = undefined;
@@ -3203,7 +3205,7 @@ function arrangeLabelsCmd(): void {
 drcLoad.addEventListener('change', async () => {
   const v = drcLoad.value;
   drcLoad.value = '';
-  if (v === 'open') druInput.click();
+  if (v === 'open') void chooseFiles(druInput, 'Eagle design rules').catch(fileError);
   else if (v) await loadRulesFrom(v);
 });
 druInput.addEventListener('change', async () => {
@@ -4665,7 +4667,7 @@ function renderPreferences(): void {
           const f = input.files?.[0];
           if (f) void userDirAction(`import ${f.name}`, async () => `Imported ${await userDir.importZip(new Uint8Array(await f.arrayBuffer()))} file(s) from ${f.name}`);
         });
-        input.click();
+        void chooseFiles(input, 'Zip archive').catch(fileError);
       }),
     );
   }
@@ -4746,7 +4748,7 @@ commands.add(
   { id: 'file.new-project', menu: 'File', group: 'new', label: 'New project', keys: ['Ctrl+N'], run: newProject },
   { id: 'file.new-library', menu: 'File', group: 'new', label: 'New library', domId: 'new-lib-btn', title: 'Start a new, empty library (.ospreylib)', run: newLibrary },
   { id: 'file.open-project', menu: 'File', group: 'open', label: 'Open project…', domId: 'open-btn', keys: ['Ctrl+O'], title: 'Open an Osprey project (.osprey). Files can also be dropped on the canvas.', run: () => openViaDialog('project') },
-  { id: 'file.open-library', menu: 'File', group: 'open', label: 'Open library…', title: 'Open an Osprey library (.ospreylib) to edit', run: () => openViaDialog('library') },
+  { id: 'file.open-library', menu: 'File', group: 'open', label: 'Open library…', title: 'Open an Osprey library (.ospreylib), or an Eagle library (.lbr) as one, to edit', run: () => openViaDialog('library') },
   {
     id: 'file.open-userdir', menu: 'File', group: 'open', label: 'Open from user directory', visible: () => userDir.status === 'ready',
     title: () => `Libraries in ${userDir.label}: saving writes back there`,
@@ -4773,7 +4775,7 @@ commands.add(
       ...dirFiles('cam').map(({ key, name }): Command => ({
         id: `cam.job.${name}`, group: 'jobs', label: `Job ${name}`, enabled: () => !!project?.board, run: () => camFromJob(key),
       })),
-      { id: 'cam.open', domId: 'cam-open', group: 'file', label: 'From a .cam job file…', enabled: () => !!project?.board, run: () => camInput.click() },
+      { id: 'cam.open', domId: 'cam-open', group: 'file', label: 'From a .cam job file…', enabled: () => !!project?.board, run: () => void chooseFiles(camInput, 'Eagle CAM job').catch(fileError) },
     ],
   },
   {
@@ -4863,7 +4865,7 @@ commands.add(
       ...dirFiles('rules').map(({ key, name }): Command => ({
         id: `rules.${name}`, group: 'files', label: name, enabled: canEditBoard, run: () => loadRulesFrom(key),
       })),
-      { id: 'rules.open', group: 'open', label: 'From a .dru file…', enabled: canEditBoard, run: () => druInput.click() },
+      { id: 'rules.open', group: 'open', label: 'From a .dru file…', enabled: canEditBoard, run: () => void chooseFiles(druInput, 'Eagle design rules').catch(fileError) },
     ],
   },
   { id: 'tools.lcsc', menu: 'Tools', group: 'parts', label: 'Assign LCSC parts', enabled: () => editable() && inDesign(), run: assignLcscCmd },
