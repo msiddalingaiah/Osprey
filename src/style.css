@@ -167,7 +167,8 @@ section.collapsed > h2 { margin-bottom: 0; }
 .layer-num { color: var(--text-dim); font-family: var(--mono); font-size: 11px; text-align: right; }
 
 /* Library list */
-#library-filter { width: 100%; margin-bottom: 6px; }
+#library-filter, #copy-filter { width: 100%; margin-bottom: 6px; }
+.copy-parts-btn { width: 100%; margin-bottom: 6px; }
 .library-list { max-height: 50vh; overflow: auto; }
 .library-list h3 { font-size: 11px; color: var(--text-dim); margin: 8px 0 2px; font-weight: 600; }
 .library-list button {
@@ -349,9 +350,15 @@ table.shortcuts kbd { font: 12px var(--mono); background: var(--panel); border: 
 .lib-tabs .count { display: block; opacity: 0.7; font-size: 10px; }
 .library-list .empty { color: var(--text-dim); padding: 4px; }
 #copy-from { width: 100%; margin-bottom: 6px; }
-.copy-banner { background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; margin-bottom: 6px; color: var(--text-dim); }
-.copy-banner b { color: var(--text); font-weight: 600; }
-.copy-banner button { margin-left: 4px; font-size: 11px; padding: 1px 6px; }
+.copy-route { color: var(--text-dim); margin-bottom: 6px; overflow-wrap: anywhere; }
+.copy-route b { color: var(--text); font-weight: 600; }
+.copy-list { max-height: 30vh; }
+.copy-actions { display: flex; justify-content: flex-end; margin-top: 6px; }
+.copy-dialog .check-row { display: block; margin: 4px 0; }
+.copy-dialog .dim, .copy-dialog p.dim { color: var(--text-dim); }
+.copy-dialog input[type="text"] { width: 12em; }
+.copy-dialog .chosen-file { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.copy-dialog .check-row button { font-size: 11px; padding: 1px 8px; }
 .library-list button.copied::after { content: ' ✓'; color: #50c878; }
 button.link {
   background: none; border: 0; padding: 0; color: var(--accent-2); cursor: pointer;

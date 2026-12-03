@@ -82,6 +82,18 @@
           <div id="lcsc-summary" class="drc-summary"></div>
           <div id="lcsc-list" class="library-list drc-list"></div>
         </section>
+        <section id="copy-panel" hidden>
+          <h2>Copy parts <span class="panel-actions"><button id="copy-done" type="button" title="Stop copying (the copies stay in the library; Save keeps them)">Done</button></span></h2>
+          <div id="copy-route" class="copy-route"></div>
+          <div id="copy-tabs" class="lib-tabs" role="tablist" aria-label="Items to copy">
+            <button type="button" role="tab" data-kind="component">Components</button>
+            <button type="button" role="tab" data-kind="symbol">Symbols</button>
+            <button type="button" role="tab" data-kind="footprint">Footprints</button>
+          </div>
+          <input id="copy-filter" type="search" placeholder="Filter by name or description…" />
+          <div id="copy-list" class="library-list copy-list"></div>
+          <div class="copy-actions"><button id="copy-btn" type="button" disabled>Copy ↓</button></div>
+        </section>
         <section id="library-panel" hidden>
           <h2>Library</h2>
           <div class="lib-actions">
@@ -89,9 +101,7 @@
             <button id="new-footprint-btn" type="button" title="Add a new, empty footprint">+ Footprint</button>
             <button id="new-component-btn" type="button" title="Add a new component: gates (symbols), variants (footprints) and how pins connect to pads">+ Component</button>
           </div>
-          <select id="copy-from" aria-label="Copy items from another library or a project" title="Copy symbols, footprints and components from another library, or from a project's library"></select>
-          <input id="copy-input" type="file" accept=".ospreylib,.lbr,.osprey" hidden />
-          <div id="copy-banner" class="copy-banner" hidden></div>
+          <button id="copy-parts-btn" type="button" class="copy-parts-btn" title="Copy components, symbols and footprints into this library from another one (Osprey or Eagle .lbr), or from a project's library">Copy parts from another library…</button>
           <div id="library-tabs" class="lib-tabs" role="tablist" aria-label="Library items">
             <button type="button" role="tab" data-kind="component">Components</button>
             <button type="button" role="tab" data-kind="symbol">Symbols</button>

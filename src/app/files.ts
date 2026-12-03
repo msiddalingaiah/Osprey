@@ -74,6 +74,37 @@ export async function chooseFiles(input: HTMLInputElement, description: string):
 }
 
 /**
+ * Choose one file of the given extensions (".ospreylib"), read: the app's dialog, Chromium's
+ * picker (with a handle, to save back to), or elsewhere a plain file input. Undefined if cancelled.
+ */
+export async function pickFile(description: string, extensions: string[]): Promise<OpenedFile | undefined> {
+  const w = window as FsWindow;
+  try {
+    if (isNative() || w.showOpenFilePicker) {
+      const [handle] = isNative()
+        ? await nativePickFiles(description, { description, extensions }, false)
+        : await w.showOpenFilePicker!({ id: 'osprey-pick', types: [{ description, accept: { 'application/octet-stream': extensions } }] });
+      if (!handle) return undefined;
+      const f = await handle.getFile();
+      return { name: f.name, text: await f.text(), handle };
+    }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return undefined;
+    throw e;
+  }
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: extensions.join(',') });
+  return new Promise((resolve, reject) => {
+    input.addEventListener('change', () => {
+      const f = input.files?.[0];
+      if (!f) return resolve(undefined);
+      f.text().then((text) => resolve({ name: f.name, text }), reject);
+    });
+    input.addEventListener('cancel', () => resolve(undefined));
+    input.click();
+  });
+}
+
+/**
  * Show the native open dialog (several files may be chosen, e.g. a .sch with its .brd).
  * Returns an empty list if the user cancels.
  */

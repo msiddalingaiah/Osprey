@@ -3,7 +3,7 @@
 import { Editor, subject, type CornerDrag, type LineEndDrag, type MoveSession, type PlaceSession, type PourSession, type RouteSession, type ViaSession, type WireSession } from './app/editor';
 import { edgeMiddle } from './edit/pours';
 import { layerNumber } from './model/layers';
-import { canPickFiles, chooseFiles, OPEN_EXTENSIONS, pickFiles, saveFile, saveToFolder, type FileHandle, type FolderHandle, type OpenKind } from './app/files';
+import { canPickFiles, chooseFiles, OPEN_EXTENSIONS, pickFile, type OpenedFile, pickFiles, saveFile, saveToFolder, type FileHandle, type FolderHandle, type OpenKind } from './app/files';
 import { Commands, type Command } from './app/commands';
 import { MenuBar } from './app/menus';
 import { openPalette, showDialog, showShortcuts } from './app/palette';
@@ -70,9 +70,12 @@ const libraryPanel = $<HTMLElement>('library-panel');
 const libraryFilter = $<HTMLInputElement>('library-filter');
 const libraryList = $<HTMLDivElement>('library-list');
 const libraryTabs = $<HTMLDivElement>('library-tabs');
-const copyFrom = $<HTMLSelectElement>('copy-from');
-const copyInput = $<HTMLInputElement>('copy-input');
-const copyBanner = $<HTMLDivElement>('copy-banner');
+const copyPanel = $<HTMLElement>('copy-panel');
+const copyRoute = $<HTMLDivElement>('copy-route');
+const copyTabs = $<HTMLDivElement>('copy-tabs');
+const copyFilter = $<HTMLInputElement>('copy-filter');
+const copyList = $<HTMLDivElement>('copy-list');
+const copyBtn = $<HTMLButtonElement>('copy-btn');
 const inspector = $<HTMLDivElement>('inspector');
 const errorBox = $<HTMLDivElement>('error');
 const dropOverlay = $<HTMLDivElement>('drop-overlay');
@@ -145,8 +148,12 @@ const layerMap = new Map<number, Layer>(layers.map((l) => [l.number, l]));
 let visibility = new Map<number, boolean>();
 let hover: string | undefined;
 let libraryItem: LibraryItemRef | undefined;
-/** Copying into the open library: where from, and which of its items were copied. */
-let copySource: { name: string; lib: O.Library; copied: Set<string> } | undefined;
+/** Copying into the open library: where from, which of its items were copied, and what they added here. */
+let copySource: { name: string; lib: O.Library; copied: Set<string>; added: Set<string> } | undefined;
+/** The source item shown (read only) while copying. */
+let copyPreview: LibraryItemRef | undefined;
+/** Which kind of item the Copy panel lists. */
+let copyTab: LibraryItemKind = 'component';
 /** Which kind of item the library list shows. */
 let libraryTab: LibraryItemKind = 'component';
 /** The library item shown, as an object: its id changes when it (or the library) is renamed. */
@@ -221,7 +228,7 @@ function views(): ViewKind[] {
 }
 
 /** Whether the view can be edited: a project, or a library's symbol or footprint (components not yet). */
-const editable = () => !!editor && (view !== 'library' || !!libraryItem);
+const editable = () => !!editor && (view !== 'library' || (!!libraryItem && !copyPreview));
 
 // ---------------------------------------------------------------------------
 // Opening, importing and saving
@@ -368,7 +375,7 @@ function openSources(sources: SourceFile[], initialView?: ViewKind): void {
     hideError();
     if (library) {
       copySource = undefined;
-      renderCopySources();
+      copyPreview = undefined;
       setupLibrary();
     }
     const vs = views();
@@ -385,8 +392,8 @@ function openSources(sources: SourceFile[], initialView?: ViewKind): void {
 /** File ▸ Open project, Open library, Import Eagle: the open dialog, showing only that kind of file. */
 const fileError = (e: unknown) => showError(`Could not open file: ${e instanceof Error ? e.message : String(e)}`);
 
-async function openViaDialog(kind: OpenKind): Promise<void> {
-  if (!confirmDiscard()) return;
+async function openViaDialog(kind: OpenKind, ask = true): Promise<void> {
+  if (ask && !confirmDiscard()) return;
   if (!canPickFiles()) {
     fileInput.accept = OPEN_EXTENSIONS[kind].join(',');
     fileInput.multiple = kind === 'eagle';
@@ -430,10 +437,10 @@ function newProject(): void {
 }
 
 /** File ▸ New library: an empty library to draw symbols and footprints in. */
-function newLibrary(): void {
-  if (!confirmDiscard()) return;
-  const file: O.LibraryFile = { osprey: FORMAT_VERSION, name: 'untitled', library: { symbols: [], footprints: [], components: [] } };
-  openSources([{ name: 'untitled.ospreylib', text: writeLibrary(file) }]);
+function newLibrary(name = 'untitled', ask = true): void {
+  if (ask && !confirmDiscard()) return;
+  const file: O.LibraryFile = { osprey: FORMAT_VERSION, name, library: { symbols: [], footprints: [], components: [] } };
+  openSources([{ name: `${name}.ospreylib`, text: writeLibrary(file) }]);
   clearSampleLink();
   flash('New library: add a symbol or footprint (Library panel), and name the library in the inspector');
 }
@@ -668,6 +675,7 @@ function setupViewChrome(): void {
     sheetSelect.replaceChildren(...sheets.map((_, i) => new Option(`${i + 1}`, String(i))));
   }
   libraryPanel.hidden = view !== 'library';
+  renderCopyPanel();
   renderDrawTools();
   partsPanel.hidden = !(project && view === 'schematic');
   wireBtn.hidden = !(project && (view === 'schematic' || view === 'board'));
@@ -721,6 +729,7 @@ function updateChrome(): void {
 }
 
 function buildScene(): Scene | undefined {
+  if (view === 'library' && copySource && copyPreview) return buildLibraryScene(copySource.lib, layers, copyPreview);
   if (view === 'library') return library && libraryItem ? buildLibraryScene(library.lib, layers, { ...libraryItem, ...(shownVariant() ? { variant: shownVariant()!.name } : {}) }) : undefined;
   if (!project) return undefined;
   const ix = new ProjectIndex(project);
@@ -1346,13 +1355,11 @@ function itemsOf(lib: O.Library, kind: LibraryItemKind): (O.Symbol | O.Footprint
  * are), filtered by name or description. The item shown is scrolled into view.
  */
 function renderLibraryList(): void {
-  renderCopyBanner();
-  const lib = copySource?.lib ?? library?.lib;
+  const lib = library?.lib;
   libraryList.replaceChildren();
   if (!lib) return;
   const q = libraryFilter.value.trim().toLowerCase();
-  const matches = (item: { id: string; description?: string }) =>
-    !q || componentName(item.id).toLowerCase().includes(q) || (item.description ?? '').replace(/<[^>]*>/g, ' ').toLowerCase().includes(q);
+  const matches = (item: { id: string; description?: string }) => itemMatches(item, q);
   for (const tab of libraryTabs.querySelectorAll<HTMLButtonElement>('button')) {
     const kind = tab.dataset.kind as LibraryItemKind;
     const all = itemsOf(lib, kind).filter((i) => !i.id.endsWith('#footprint'));
@@ -1373,14 +1380,8 @@ function renderLibraryList(): void {
     btn.title = id;
     btn.dataset.kind = libraryTab;
     const kind = libraryTab;
-    if (copySource) {
-      if (copySource.copied.has(`${kind}:${id}`)) btn.className = 'copied';
-      btn.title = `Copy ${componentName(id)} into ${library?.file.name ?? 'this library'}`;
-      btn.addEventListener('click', () => copyItemFromSource(kind, id));
-      libraryList.append(btn);
-      continue;
-    }
-    if (libraryItem?.kind === libraryTab && libraryItem.id === id) {
+    if (copySource?.added.has(id)) btn.className = 'copied';
+    if (!copyPreview && libraryItem?.kind === libraryTab && libraryItem.id === id) {
       btn.className = 'active';
       active = btn;
     }
@@ -1401,54 +1402,117 @@ for (const tab of libraryTabs.querySelectorAll<HTMLButtonElement>('button')) {
 
 // ---------------------------------------------------------------------------
 // Copying items from another library, or from a project's library
+//
+// The Copy panel (above the Library panel) lists the source; the Library panel below keeps
+// listing the library copied into. Clicking a source item shows it (read only); Copy, or a
+// double click, copies it, and the copy is marked in the list below.
 
 const sampleProjects = Object.keys(samples).filter((p) => p.endsWith('.osprey')).sort();
 
-function renderCopySources(): void {
-  copyFrom.replaceChildren(new Option('Copy from…', ''));
-  const libs = libraryNames();
-  const group = (label: string, options: [string, string][]) => {
-    if (!options.length) return;
-    const g = document.createElement('optgroup');
-    g.label = label;
-    for (const [value, text] of options) g.append(new Option(text, value));
-    copyFrom.append(g);
-  };
-  group('Libraries', libs.map((n) => [`lib:${n}`, n]));
-  group("Projects' libraries", sampleProjects.map((p) => [`project:${p}`, p.split('/').pop()!]));
-  copyFrom.append(new Option('Open a library or project…', 'open'));
-  copyFrom.value = '';
+/** The name of the library copied into, as its file is called. */
+const destName = () => (library ? (saveHandle ? saveName : `${library.file.name}.ospreylib`) : 'this library');
+
+/** The source's items of a kind, filtered like the library list (names and descriptions). */
+function listedItems(lib: O.Library, kind: LibraryItemKind, q: string): string[] {
+  return itemsOf(lib, kind).filter((i) => !i.id.endsWith('#footprint')).filter((i) => itemMatches(i, q)).map((i) => i.id).sort();
 }
 
-function renderCopyBanner(): void {
-  copyBanner.hidden = !copySource;
-  if (!copySource) return;
-  copyBanner.replaceChildren(
-    document.createTextNode('Copying from '), el('b', '', copySource.name),
-    document.createTextNode(': click an item to copy it into this library.'),
-    button('Done', () => endCopying(true)),
-  );
+function itemMatches(item: { id: string; description?: string }, q: string): boolean {
+  return !q || componentName(item.id).toLowerCase().includes(q) || (item.description ?? '').replace(/<[^>]*>/g, ' ').toLowerCase().includes(q);
 }
+
+function renderCopyPanel(): void {
+  copyPanel.hidden = !copySource || view !== 'library';
+  if (!copySource) return;
+  copyRoute.replaceChildren(el('b', '', copySource.name), document.createTextNode(' → '), el('b', '', destName()));
+  const q = copyFilter.value.trim().toLowerCase();
+  for (const tab of copyTabs.querySelectorAll<HTMLButtonElement>('button')) {
+    const kind = tab.dataset.kind as LibraryItemKind;
+    tab.replaceChildren(document.createTextNode(tab.title), el('span', 'count', String(listedItems(copySource.lib, kind, q).length)));
+    tab.setAttribute('aria-selected', String(kind === copyTab));
+  }
+  copyList.replaceChildren();
+  const items = listedItems(copySource.lib, copyTab, q);
+  if (!items.length) copyList.append(el('p', 'empty', q ? 'Nothing matches.' : `No ${copyTab}s in ${copySource.name}.`));
+  let active: HTMLButtonElement | undefined;
+  for (const id of items) {
+    const kind = copyTab;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = componentName(id);
+    btn.title = `${id}: click to look at it, double click to copy it`;
+    btn.dataset.id = id;
+    const classes = [];
+    if (copySource.copied.has(`${kind}:${id}`)) classes.push('copied');
+    if (copyPreview?.kind === kind && copyPreview.id === id) {
+      classes.push('active');
+      active = btn;
+    }
+    btn.className = classes.join(' ');
+    btn.addEventListener('click', () => previewCopyItem(kind, id));
+    btn.addEventListener('dblclick', () => copyItemFromSource(kind, id));
+    copyList.append(btn);
+  }
+  active?.scrollIntoView({ block: 'nearest' });
+  copyBtn.disabled = !copyPreview;
+  copyBtn.textContent = copyPreview ? `Copy ${componentName(copyPreview.id)} ↓` : 'Copy ↓';
+  copyBtn.title = copyPreview
+    ? `Copy ${componentName(copyPreview.id)} into ${destName()}${copyPreview.kind === 'component' ? ', with its symbols and footprints' : ''}`
+    : 'Click an item above to look at it, then copy it into the library below';
+}
+
+for (const tab of copyTabs.querySelectorAll<HTMLButtonElement>('button')) {
+  tab.title = tab.textContent!.trim();
+  tab.addEventListener('click', () => {
+    copyTab = tab.dataset.kind as LibraryItemKind;
+    // The library below shows the same kind, to compare with.
+    libraryTab = copyTab;
+    renderCopyPanel();
+    renderLibraryList();
+  });
+}
+copyFilter.addEventListener('input', renderCopyPanel);
+copyBtn.addEventListener('click', () => {
+  if (copyPreview) copyItemFromSource(copyPreview.kind, copyPreview.id);
+});
+$('copy-done').addEventListener('click', () => endCopying(true));
 
 function startCopying(name: string, lib: O.Library): void {
-  copySource = { name, lib, copied: new Set() };
-  libraryFilter.value = '';
+  stopDrafting();
+  copySource = { name, lib, copied: new Set(), added: new Set() };
+  copyPreview = undefined;
+  copyFilter.value = '';
   // Components first (copying one brings its symbols and footprints), if the source has any.
-  libraryTab = lib.components.some((c) => !c.id.endsWith('#footprint')) ? 'component' : lib.symbols.length ? 'symbol' : 'footprint';
+  copyTab = lib.components.some((c) => !c.id.endsWith('#footprint')) ? 'component' : lib.symbols.length ? 'symbol' : 'footprint';
+  libraryTab = copyTab;
+  libraryFilter.value = '';
+  renderCopyPanel();
   renderLibraryList();
-  flash(`Copying from ${name}: click an item to copy it (a component brings its symbols and footprints) · Done when finished`);
+  flash(`Copying from ${name}: click a part above to look at it, double click or Copy to copy it into ${destName()}`);
 }
 
 function endCopying(render = false): void {
   if (!copySource) return;
+  const previewing = !!copyPreview;
   copySource = undefined;
-  copyFrom.value = '';
+  copyPreview = undefined;
+  renderCopyPanel();
   if (!render) return;
-  // A library that was empty shows what was copied into it.
-  if (!libraryItem) {
-    setupLibrary();
-    rebuildScene({ fit: true, keepSelection: false });
-  } else renderLibraryList();
+  if (!libraryItem) setupLibrary();
+  else renderLibraryList();
+  if (previewing || !index) rebuildScene({ fit: true, keepSelection: false });
+}
+
+/** Show a source item in the canvas (read only) and the inspector. */
+function previewCopyItem(kind: LibraryItemKind, id: string): void {
+  if (!copySource) return;
+  stopDrafting();
+  copyPreview = { kind, id };
+  selection.select([], 'replace');
+  renderCopyPanel();
+  renderLibraryList();
+  renderDrawTools();
+  rebuildScene({ fit: true, keepSelection: false });
 }
 
 function copyItemFromSource(kind: LibraryItemKind, id: string): void {
@@ -1456,6 +1520,7 @@ function copyItemFromSource(kind: LibraryItemKind, id: string): void {
   const res = editor.copyFromLibrary(copySource.lib, kind, id);
   if (!res) return;
   copySource.copied.add(`${kind}:${id}`);
+  for (const x of [res.item.id, ...res.brought]) copySource.added.add(x);
   const name = componentName(res.item.id);
   const already = res.reused.includes(res.item.id);
   const extra = [
@@ -1463,18 +1528,16 @@ function copyItemFromSource(kind: LibraryItemKind, id: string): void {
     res.reused.filter((r) => r !== res.item.id).length ? `${res.reused.filter((r) => r !== res.item.id).map(componentName).join(', ')} already here` : '',
   ].filter(Boolean).join('; ');
   flash(already ? `${name} is already in this library, the same` : `Copied ${componentName(id)} as ${name}${extra ? ` (${extra})` : ''}`);
+  // The library below shows the copy.
+  libraryTab = kind;
+  renderCopyPanel();
   renderLibraryList();
+  renderInspector();
+  libraryList.querySelector<HTMLElement>(`button[title="${CSS.escape(res.item.id)}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 
-copyFrom.addEventListener('change', async () => {
-  const v = copyFrom.value;
-  if (!v) return endCopying(true);
-  if (v === 'open') {
-    // The file chosen starts copying; until then, nothing changes.
-    copyFrom.value = '';
-    void chooseFiles(copyInput, 'Osprey or Eagle library, or project').catch(fileError);
-    return;
-  }
+/** Start copying from a source in the Copy from list (a library or a project's library). */
+async function copyFromSource(v: string): Promise<void> {
   try {
     if (v.startsWith('lib:')) {
       const name = v.slice(4);
@@ -1487,22 +1550,188 @@ copyFrom.addEventListener('change', async () => {
   } catch (e) {
     showError(`Could not read ${v.replace(/^\w+:/, '')}: ${e instanceof Error ? e.message : String(e)}`);
   }
-});
+}
 
-copyInput.addEventListener('change', async () => {
-  const f = copyInput.files?.[0];
-  copyInput.value = '';
-  if (!f) return;
+// The Library panel's Copy parts…: the open library is the destination, so the dialog asks only where from.
+$('copy-parts-btn').addEventListener('click', () => copyPartsDialog('source'));
+
+/** Start copying from a file: a library (kept for Add part too) or a project's library. */
+function startCopyingFile(name: string, text: string): void {
   try {
-    const text = await f.text();
-    const lib = f.name.toLowerCase().endsWith('.osprey') ? readProject(text).library : libraryFrom(f.name, text);
-    if (!f.name.toLowerCase().endsWith('.osprey')) loadedLibraries.set(f.name, lib);
-    renderCopySources();
-    startCopying(f.name, lib);
+    const lib = name.toLowerCase().endsWith('.osprey') ? readProject(text).library : libraryFrom(name, text);
+    if (!name.toLowerCase().endsWith('.osprey')) loadedLibraries.set(name, lib);
+    startCopying(name, lib);
   } catch (e) {
-    showError(`Could not open ${f.name}: ${e instanceof Error ? e.message : String(e)}`);
+    showError(`Could not open ${name}: ${e instanceof Error ? e.message : String(e)}`);
   }
-});
+}
+
+/** The library last copied into from File ▸ Copy parts (offered first next time). */
+const COPY_DEST_KEY = 'osprey.copy.dest';
+function lastCopyDest(): string | undefined {
+  try {
+    return localStorage.getItem(COPY_DEST_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+function rememberCopyDest(name: string): void {
+  try {
+    localStorage.setItem(COPY_DEST_KEY, name);
+  } catch {
+    /* not remembered */
+  }
+}
+
+/**
+ * File ▸ Copy parts from library…: which library to copy into (the open one, one in the user
+ * directory, a new one or another file), then where from; then the Copy panel.
+ */
+function copyPartsDialog(step: 'dest' | 'source' = 'dest'): void {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'info-dialog copy-dialog';
+  const title = el('h2', '', '');
+  const body = el('div', 'info-body', '');
+  const buttons = el('div', 'info-buttons', '');
+  dlg.append(title, body, buttons);
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+
+  const radio = (group: string, value: string, label: string, note = '', checked = false) => {
+    const l = el('label', 'check-row', '');
+    const r = Object.assign(document.createElement('input'), { type: 'radio', name: group, value, checked });
+    l.append(r, document.createTextNode(` ${label}`));
+    if (note) l.append(el('span', 'dim', ` (${note})`));
+    return { label: l, input: r };
+  };
+  const chosenValue = (group: string) => dlg.querySelector<HTMLInputElement>(`input[name="${group}"]:checked`)?.value;
+  const cancel = button('Cancel', () => dlg.close());
+
+  /**
+   * "Other file": a Choose… button that picks the file here, in this step, and shows its name;
+   * choosing the option without a file picks one on going on.
+   */
+  const otherFile = (group: string, what: string, extensions: string[], checked: boolean) => {
+    const row = radio(group, 'file', 'Other file', '', checked);
+    const shown = el('span', 'chosen-file dim', `(${what})`);
+    let file: OpenedFile | undefined;
+    const choose = async () => {
+      const f = await pickFile(what, extensions).catch((e) => void fileError(e));
+      if (!f) return undefined;
+      file = f;
+      row.input.checked = true;
+      shown.textContent = pathOf(f.handle) ?? f.name;
+      shown.title = shown.textContent;
+      shown.classList.remove('dim');
+      return f;
+    };
+    const pick = button('Choose…', () => void choose());
+    pick.dataset.action = `${group}-choose`;
+    row.label.append(document.createTextNode(' '), pick, document.createTextNode(' '), shown);
+    return { label: row.label, file: async () => file ?? choose() };
+  };
+
+  /** Step 2: where from. */
+  const askSource = () => {
+    title.textContent = `${step === 'dest' ? 'Step 2 of 2: c' : 'C'}opy parts into ${destName()} from which library?`;
+    body.replaceChildren();
+    const libs = libraryNames().filter((n) => n !== saveName);
+    libs.forEach((n, i) => body.append(radio('copy-src', `lib:${n}`, n, '', i === 0).label));
+    for (const p of sampleProjects) body.append(radio('copy-src', `project:${p}`, `${p.split('/').pop()} (project's library)`).label);
+    const other = otherFile('copy-src', '.ospreylib, Eagle .lbr or .osprey project to copy from', ['.ospreylib', '.lbr', '.osprey'], !libs.length);
+    body.append(other.label);
+    const next = button('Copy from it', async () => {
+      const v = chosenValue('copy-src');
+      if (v === 'file') {
+        const f = await other.file();
+        if (!f) return;
+        dlg.close();
+        startCopyingFile(f.name, f.text);
+      } else if (v) {
+        dlg.close();
+        void copyFromSource(v);
+      }
+    });
+    next.dataset.action = 'copy-source';
+    buttons.replaceChildren(cancel, next);
+    next.focus();
+  };
+
+  /** Step 1: where to. */
+  const askDest = () => {
+    title.textContent = 'Step 1 of 2: copy parts into which library?';
+    body.replaceChildren();
+    const dirLibs = userDir.status === 'ready' ? userDir.list('libraries').filter((n) => n.toLowerCase().endsWith('.ospreylib')) : [];
+    const last = lastCopyDest();
+    const first = dirLibs.includes(last ?? '') ? last! : dirLibs[0];
+    if (library) body.append(radio('copy-dest', 'open', `${destName()}`, 'open now', true).label);
+    for (const n of dirLibs) {
+      if (library && n === saveName) continue;
+      body.append(radio('copy-dest', `dir:${n}`, n, n === last ? 'last copied into' : '', !library && n === first).label);
+    }
+    const fresh = radio('copy-dest', 'new', 'New library', '', !library && !first);
+    const name = Object.assign(document.createElement('input'), { type: 'text', value: 'mine', placeholder: 'name' });
+    name.dataset.field = 'new-library-name';
+    name.addEventListener('focus', () => (fresh.input.checked = true));
+    fresh.label.append(document.createTextNode(' '), name);
+    const other = otherFile('copy-dest', '.ospreylib to copy into', ['.ospreylib'], false);
+    body.append(fresh.label, other.label);
+    if (!dirLibs.length) body.append(el('p', 'dim', 'Set up a user directory (Preferences) to keep your libraries in one place and list them here.'));
+    const next = button('Next: where from →', async () => {
+      const v = chosenValue('copy-dest');
+      if (!v) return;
+      if (v === 'open') return askSource();
+      const f = v === 'file' ? await other.file() : undefined;
+      if (v === 'file' && !f) return;
+      // Opening the destination replaces what's open.
+      if (!confirmDiscard()) return;
+      if (v.startsWith('dir:')) {
+        await openFromUserDir(v.slice(4), false);
+        rememberCopyDest(v.slice(4));
+      } else if (v === 'new') newLibrary(name.value.trim() || 'mine', false);
+      else if (f) {
+        openSources([f]);
+        clearSampleLink();
+        if (f.handle) addRecent(f.name, f.handle);
+      }
+      if (library) askSource();
+      else dlg.close();
+    });
+    next.dataset.action = 'copy-dest';
+    buttons.replaceChildren(cancel, next);
+    next.focus();
+  };
+
+  dlg.showModal();
+  if (step === 'source') askSource();
+  else askDest();
+}
+
+
+/** The inspector while a source item is shown: what it is, where from, and Copy. */
+function copyPreviewFields(src: NonNullable<typeof copySource>, item: LibraryItemRef): HTMLElement {
+  const box = el('div', '', '');
+  box.append(el('p', 'sel-title', componentName(item.id)), el('p', 'sel-kind', `${item.kind[0]!.toUpperCase()}${item.kind.slice(1)} in ${src.name}`));
+  const table = document.createElement('table');
+  table.className = 'props';
+  for (const [k, v] of libraryItemProps(src.lib, item)) {
+    const tr = document.createElement('tr');
+    tr.append(el('th', '', k), el('td', '', v));
+    table.append(tr);
+  }
+  box.append(table);
+  const copied = src.copied.has(`${item.kind}:${item.id}`);
+  const b = button(copied ? `Copied into ${destName()} ✓` : `Copy into ${destName()}`, () => copyItemFromSource(item.kind, item.id));
+  b.dataset.action = 'copy-item';
+  b.disabled = copied;
+  const row = el('div', 'sel-actions', '');
+  row.append(b);
+  box.append(row);
+  box.append(el('p', 'hint', item.kind === 'component'
+    ? 'Copying a component brings the symbols and footprints it uses. Items this library already has, the same, are used as they are; different ones with the same name are copied as NAME-2.'
+    : 'Shown from the source, read only. Click an item in the Library list below to go back to editing.'));
+  return box;
+}
 
 /** A link to another item of the library: shows it (and its tab). */
 function itemLink(kind: LibraryItemKind, id: string): HTMLButtonElement {
@@ -1557,6 +1786,10 @@ function renderInspector(): void {
   statusSel.textContent = selection.size ? `${selection.size} selected` : '';
   const owners = selectedOwners();
 
+  if (owners.length === 0 && view === 'library' && copySource && copyPreview) {
+    inspector.append(copyPreviewFields(copySource, copyPreview));
+    return;
+  }
   if (owners.length === 0) {
     const hint = document.createElement('div');
     hint.className = 'hint';
@@ -3378,7 +3611,7 @@ $('lcsc-assign').addEventListener('click', assignLcscCmd);
 /** Show a library item (and remember it as an object, to follow renames). */
 function showLibraryItem(kind: LibraryItemKind, id: string): void {
   stopDrafting();
-  endCopying();
+  copyPreview = undefined;
   const lib = library?.lib;
   if (!lib) return;
   const list: { id: string }[] = kind === 'symbol' ? lib.symbols : kind === 'footprint' ? lib.footprints : lib.components;
@@ -3391,6 +3624,7 @@ function showLibraryItem(kind: LibraryItemKind, id: string): void {
     libraryFilter.value = '';
   }
   renderLibraryList();
+  renderCopyPanel();
   renderDrawTools();
   rebuildScene({ fit: true, keepSelection: false });
 }
@@ -4087,6 +4321,9 @@ canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   canvas.focus({ preventScroll: true });
 
+  // A part shown from the copy source is only looked at: no selecting or dragging it.
+  if (copyPreview && e.button === 0 && !spaceDown) return;
+
   // Adding board text: left click places it (then type it), right click cancels.
   if (placingText && e.button !== 1 && !spaceDown) {
     if (e.button === 0) placeText();
@@ -4473,8 +4710,8 @@ selection.onChange(() => {
 // The user directory (libraries/, rules/, cam/), recent files and Preferences
 
 /** File ▸ Open from user directory: a library there, saved back in place. */
-async function openFromUserDir(name: string): Promise<void> {
-  if (!confirmDiscard()) return;
+async function openFromUserDir(name: string, ask = true): Promise<void> {
+  if (ask && !confirmDiscard()) return;
   try {
     const handle = await userDir.fileHandle('libraries', name);
     const text = await (await handle.getFile()).text();
@@ -4726,7 +4963,6 @@ userDir.onChange(() => {
   dirLibraries.clear();
   renderPartsSources();
   if (!partsPanel.hidden) void renderPartsPanel();
-  if (library) renderCopySources();
   if (!drcPanel.hidden) renderDrcPanel();
   renderUserDirPanel();
   renderPreferences();
@@ -4759,6 +4995,11 @@ commands.add(
   {
     id: 'file.open-recent', menu: 'File', group: 'open', label: 'Open recent', visible: canPickFiles,
     children: () => recent.map((r): Command => ({ id: `file.recent.${r.name}`, label: r.name, run: () => openRecent(r) })),
+  },
+  {
+    id: 'file.copy-parts', menu: 'File', group: 'open', label: 'Copy parts from library…',
+    title: 'Copy components, symbols and footprints from one library (Osprey or Eagle .lbr, or a project\'s) into another',
+    run: copyPartsDialog,
   },
   { id: 'file.import-eagle', menu: 'File', group: 'eagle', label: 'Import Eagle…', title: 'Import an Eagle schematic and board (select both), or an Eagle library (.lbr)', run: () => openViaDialog('eagle') },
   {

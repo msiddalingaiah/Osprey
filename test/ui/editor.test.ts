@@ -596,22 +596,53 @@ describe.skipIf(!findChrome())('libraries in the browser', () => {
     await userDirWithSamples();
     await d.button('#new-lib-btn');
     await d.type('library-name', 'mine');
-    await d.choose('#copy-from', 'lib:madhu.ospreylib');
-    expect(await d.evaluate('document.getElementById("copy-banner").hidden')).toBe(false);
-    await d.button('#library-list button[title="Copy 1N4001 into mine"]');
+    await d.button('#copy-parts-btn');
+    await d.evaluate(`document.querySelector('dialog input[value="lib:madhu.ospreylib"]').click()`);
+    await d.button('[data-action="copy-source"]');
+    expect(await d.evaluate('document.getElementById("copy-panel").hidden')).toBe(false);
+    expect(await d.evaluate('document.getElementById("copy-route").textContent')).toBe('madhu.ospreylib → mine.ospreylib');
+    // Clicking a source item shows it, read only; Copy copies it.
+    await d.button('#copy-list button[data-id="madhu/1N4001"]');
+    expect(await lib('lib.components.length')).toBe(0);
+    expect(await d.evaluate('document.querySelector("#inspector .sel-kind").textContent')).toBe('Component in madhu.ospreylib');
+    await d.button('#copy-btn');
     expect((await d.state()).status).toBe('Copied 1N4001 as 1N4001 (with DIODE, DO-41, DO-41V)');
-    await d.button('#library-list button[title="Copy 1N914 into mine"]');
+    await d.button('#copy-list button[data-id="madhu/1N914"]');
+    await d.button('#inspector [data-action="copy-item"]');
     expect((await d.state()).status).toBe('Copied 1N914 as 1N914 (with DO-35, DO-35V; DIODE already here)');
-    expect(await d.evaluate('document.querySelector("#library-list button.copied")?.textContent')).toBe('1N4001');
+    // The library below lists the copies, marked.
+    expect(await d.evaluate('[...document.querySelectorAll("#library-list button.copied")].map((b) => b.textContent)')).toEqual(['1N4001', '1N914']);
+    expect(await d.evaluate('[...document.querySelectorAll("#copy-list button.copied")].map((b) => b.textContent)')).toEqual(['1N4001', '1N914']);
     // A project's library is a source too.
-    await d.choose('#copy-from', 'project:../samples/osprey/wwvbfind.osprey');
-    await d.button('#library-list button[title="Copy ATTINY412 into mine"]');
-    await d.button('Done');
+    await d.button('#copy-parts-btn');
+    await d.evaluate(`document.querySelector('dialog input[value="project:../samples/osprey/wwvbfind.osprey"]').click()`);
+    await d.button('[data-action="copy-source"]');
+    await d.evaluate('[...document.querySelectorAll("#copy-list button")].find((b) => b.textContent === "ATTINY412").click()');
+    await d.button('#copy-btn');
+    await d.button('#copy-done');
+    expect(await d.evaluate('document.getElementById("copy-panel").hidden')).toBe(true);
     expect(await lib('lib.components.map((c) => c.id)')).toEqual(['mine/1N4001', 'mine/1N914', 'mine/ATTINY412']);
     expect(await d.evaluate('document.querySelector("#inspector input[data-field=item-name]").value')).toBe('1N4001');
     await d.button('#inspector [data-action="duplicate"]');
     expect(await d.evaluate('document.querySelector("#inspector input[data-field=item-name]").value')).toBe('1N4001-2');
     expect((await d.state()).undo).toBe('Duplicate component 1N4001');
+    expect(d.problems).toEqual([]);
+  });
+
+  it('copies parts into a new library from an Eagle library, through File ▸ Copy parts', async () => {
+    await userDirWithSamples();
+    await d.button('[data-command="file.copy-parts"]');
+    expect((await d.state()).dialog).toBe(true);
+    await d.evaluate('document.querySelector("dialog input[value=new]").click()');
+    await d.evaluate('document.querySelector("dialog [data-field=new-library-name]").value = "parts"');
+    await d.button('[data-action="copy-dest"]');
+    expect((await d.state()).view).toBe('library');
+    await d.evaluate(`document.querySelector('dialog input[value="lib:madhu.lbr"]').click()`);
+    await d.button('[data-action="copy-source"]');
+    expect((await d.state()).dialog).toBeUndefined();
+    expect(await d.evaluate('document.getElementById("copy-route").textContent')).toBe('madhu.lbr → parts.ospreylib');
+    await d.evaluate('[...document.querySelectorAll("#copy-list button")].find((b) => b.textContent === "1N4001").dispatchEvent(new MouseEvent("dblclick"))');
+    expect(await lib('lib.components.map((c) => c.id)')).toEqual(['parts/1N4001']);
     expect(d.problems).toEqual([]);
   });
 
@@ -644,8 +675,9 @@ describe.skipIf(!findChrome())('the user directory', () => {
     expect(await d.evaluate('[...document.getElementById("parts-source").options].map((o) => o.value)')).toEqual(['project', 'open']);
     expect((await d.state()).dirty).toBe(false); // no library to update the project from
     await d.evaluate('__osprey.userDir.useBrowser()');
-    expect(await d.evaluate('__osprey.addSamplesToUserDir()')).toBe(5);
+    expect(await d.evaluate('__osprey.addSamplesToUserDir()')).toBe(12);
     expect(await listed('parts')).toEqual(['lcsc-passives.json']);
+    expect(await listed('subcircuits')).toEqual(['analog.osprey', 'audio.osprey', 'clock.osprey', 'indicators.osprey', 'mcu.osprey', 'power.osprey', 'rf.osprey']);
     expect(await listed('libraries')).toEqual(['madhu.lbr', 'madhu.ospreylib']);
     expect(await listed('rules')).toEqual(['oshpark-2layer.dru']);
     expect(await listed('cam')).toEqual(['jlcpcb_2_layer_v9.cam']);

@@ -39,9 +39,13 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   name or description. A component links to its gates' symbols and its variants' footprints,
   and a symbol or footprint to the components that use it.
 - **Duplicating and copying** (library): **Duplicate** (in the inspector) copies the open item
-  as NAME-2; a duplicated component uses the same symbols and footprints. **Copy from…** (Library
-  panel) lists another library's items, or a project's library (projects imported from Eagle
-  often hold parts in no `.lbr`), to click and copy into the open library, renamed to its name
+  as NAME-2; a duplicated component uses the same symbols and footprints. **File ▸ Copy parts from
+  library…** asks which library to copy into (one in the user directory, a new one, or another
+  file), then where from: an Osprey or Eagle `.lbr` library, or a project's library (projects
+  imported from Eagle often hold parts in no `.lbr`). (**Copy parts from another library…** in the
+  Library panel copies into the open library, so it asks only where from.) The Copy panel lists the source above the Library panel; click an
+  item to look at it (read only), double click or **Copy** to copy it into the library below, where
+  copies are marked; **Done** ends it. Copies are renamed to the library's name
   ("madhu/DIODE" → "mine/DIODE"). A component brings its symbols and footprints; an item already
   here with the same content is reused, and a different one of the same name is copied as NAME-2
   rather than overwritten.
