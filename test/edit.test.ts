@@ -243,6 +243,41 @@ describe('delete', () => {
   });
 });
 
+describe('rename one piece of a net', () => {
+  const multi = () => p.nets.find((n) => (n.segments?.length ?? 0) > 1 && !supplyReason(p, n, ix()))!;
+
+  it('splits the piece off as a new net; the rest keep the name; undo restores', () => {
+    const n = multi();
+    expect(n).toBeDefined();
+    const [seg, ...rest] = n.segments!;
+    expect(editor.renameSegment(n, seg!, 'Split')).toBeUndefined();
+    expect(n.segments).toEqual(rest);
+    expect(net('Split').segments).toEqual([seg]);
+    expect(seg!.labels?.length).toBeGreaterThan(0);
+    editor.undo();
+    unchanged();
+  });
+
+  it('joins the piece to a net that has the new name', () => {
+    const n = multi();
+    const other = p.nets.find((x) => x !== n && x.segments?.length && !supplyReason(p, x, ix()))!;
+    const seg = n.segments![0]!;
+    const count = other.segments!.length;
+    expect(editor.renameSegment(n, seg, other.name.toLowerCase())).toBeUndefined();
+    expect(other.segments).toHaveLength(count + 1);
+    expect(other.segments).toContain(seg);
+    expect(editor.history.undoLabel).toMatch(/^Move wiring of/);
+    editor.undo();
+    unchanged();
+  });
+
+  it('refuses empty names and leaves the net alone', () => {
+    const n = multi();
+    expect(editor.renameSegment(n, n.segments![0]!, ' ')).toMatch(/empty/);
+    unchanged();
+  });
+});
+
 describe('properties', () => {
   it('renames a part and every reference, upper-cased; undo restores', () => {
     expect(editor.renamePart('L1', 'l9')).toBeUndefined();

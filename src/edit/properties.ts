@@ -90,6 +90,36 @@ export function renameNet(project: O.Project, oldName: string, raw: string, tx: 
   return undefined;
 }
 
+/**
+ * Rename one piece of a net's wiring (a segment) only: it leaves the net it shared by name
+ * and joins the net of the new name, or becomes a new net. The rest keep the old name. Board
+ * copper stays on the old net (DRC lists any trace now joining the two). A net with one piece
+ * is simply renamed.
+ */
+export function renameSegment(project: O.Project, net: O.Net, segment: O.Segment, raw: string, tx: Transaction, index = new ProjectIndex(project)): string | undefined {
+  const segments = net.segments ?? [];
+  if (!segments.includes(segment)) return `That wiring isn't part of ${net.name}`;
+  if (segments.length < 2) return renameNet(project, net.name, raw, tx, index);
+  const name = normalizeNetName(raw);
+  const problem = nameProblem(name, 'net');
+  if (problem) return problem;
+  if (name === net.name) return undefined;
+  const alone = supplySource(project, { name: net.name, segments: [segment] }, index);
+  if (alone?.by === 'symbol') return `This wiring is named ${net.name} by its supply symbol (${alone.part}); it can't be renamed`;
+  tx.run(remove(segments, segment));
+  const into = project.nets.find((n) => n !== net && sameNetName(n.name, name));
+  if (into) {
+    tx.label = `Move wiring of ${net.name} into ${into.name}`;
+    if (!into.segments) tx.run(set(into, { segments: [] }));
+    tx.run(insert(into.segments!, segment));
+  } else {
+    tx.label = `Rename wiring of ${net.name} to ${name}`;
+    tx.run(insert(project.nets, { name, segments: [segment] } as O.Net));
+  }
+  if (!/^N\$\d+$/.test(name)) labelSegments(project, [segment], tx, index);
+  return undefined;
+}
+
 /** Why a net's name is fixed by power connections, if it is. */
 export function supplyReason(project: O.Project, net: O.Net, index: ProjectIndex): string | undefined {
   const s = supplySource(project, net, index);

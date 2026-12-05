@@ -2277,7 +2277,8 @@ function propertyFields(o: Owner): { table: HTMLTableElement; covers: Set<string
   if (o.target?.kind === 'libgate') return gateFields(o.target.component, o.target.gate);
   if (o.target?.kind === 'drawing' && 'line' in o.target.graphic) return lineFields(o.target.graphic, o.target.container);
   const ed = editor;
-  const rows: [label: string, field: string, value: string, commit: (v: string) => string | undefined][] = [];
+  // A commit returns an error message, undefined when done, or (asked first) null when cancelled.
+  const rows: [label: string, field: string, value: string, commit: (v: string) => string | undefined | Promise<string | undefined | null>][] = [];
   const covers = new Set<string>();
   const part = o.target?.kind === 'gate' ? o.target.gate.part : o.target?.kind === 'footprint' ? o.target.footprint.part : undefined;
   if (part !== undefined) {
@@ -2289,7 +2290,15 @@ function propertyFields(o: Owner): { table: HTMLTableElement; covers: Set<string
     for (const k of ['Name', 'Part', 'Value', 'LCSC']) covers.add(k);
   } else if (o.net !== undefined && o.kind !== 'bus-wire' && o.kind !== 'airwire') {
     const net = o.net;
-    rows.push(['Net', 'net', net, (v) => ed.renameNet(net, v)]);
+    // Wiring of a net that appears in several places (connected by name): rename all, or this piece only.
+    const t = o.target;
+    const seg = (t?.kind === 'wire' || t?.kind === 'netlabel' || t?.kind === 'junction') && 'pins' in t.segment ? (t.segment as O.Segment) : undefined;
+    const netObj = project?.nets.find((n) => n.name === net);
+    const pieces = netObj?.segments?.length ?? 0;
+    rows.push(['Net', 'net', net, (v) => {
+      if (!seg || !netObj || pieces < 2 || v.trim() === net) return ed.renameNet(net, v);
+      return askRenameScope(net, v.trim(), pieces).then((scope) => (scope === 'one' ? ed.renameSegment(netObj, seg, v) : scope === 'all' ? ed.renameNet(net, v) : null));
+    }]);
     for (const k of ['Net', 'Signal']) covers.add(k);
   }
   if (!rows.length) return undefined;
@@ -2304,11 +2313,15 @@ function propertyFields(o: Owner): { table: HTMLTableElement; covers: Set<string
     input.spellcheck = false;
     input.setAttribute('aria-label', label);
     const done = () => canvas.focus({ preventScroll: true });
-    input.addEventListener('keydown', (e) => {
+    input.addEventListener('keydown', async (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         if (input.value === value) return done();
-        const err = commit(input.value);
+        const err = await commit(input.value);
+        if (err === null) {
+          input.focus();
+          return;
+        }
         if (err) {
           input.classList.add('invalid');
           flash(err);
@@ -2316,7 +2329,12 @@ function propertyFields(o: Owner): { table: HTMLTableElement; covers: Set<string
           // A net renamed to a name in use joins that net: say so (the undo step names it).
           const undo = editor?.history.undoLabel;
           const lcsc = field === 'value' ? editor?.lcscNote : undefined;
-          flash(field === 'net' && undo?.startsWith('Join net') ? `${undo.replace(/^Join/, 'Joined')}: connected by name` : lcsc ? `Value changed · ${lcsc}` : `${label} changed`);
+          flash(
+            field === 'net' && undo?.startsWith('Join net') ? `${undo.replace(/^Join/, 'Joined')}: connected by name`
+            : field === 'net' && undo?.startsWith('Move wiring of') ? `${undo.replace(/^Move/, 'Moved')}: connected by name, no longer to the rest of ${value}`
+            : field === 'net' && undo?.startsWith('Rename wiring of') ? `${undo.replace(/^Rename/, 'Renamed')}: no longer connected to the rest of ${value} (DRC lists board copper still joining them)`
+            : lcsc ? `Value changed · ${lcsc}` : `${label} changed`,
+          );
           done();
         }
       } else if (e.key === 'Escape') {
@@ -4254,6 +4272,40 @@ async function finishWire(name?: string): Promise<void> {
     return;
   }
   flash(res.joined.length ? `Joined ${res.joined.join(', ')} into ${res.net}` : `Wire on ${res.net}`);
+}
+
+/** Renaming wiring of a net used in several places: all of them, this piece only, or cancel. */
+function askRenameScope(net: string, name: string, pieces: number): Promise<'all' | 'one' | undefined> {
+  return new Promise((resolve) => {
+    let pick: 'all' | 'one' | undefined;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'choose-net';
+    dlg.append(el('p', '', `${net} is connected by name in ${pieces} places. Rename all of them to ${name}, or only the wiring you selected (it disconnects from the rest of ${net})?`));
+    const row = el('div', 'choose-net-buttons', '');
+    const choice = (label: string, value: 'all' | 'one', title: string) => {
+      const b = button(label, () => {
+        pick = value;
+        dlg.close();
+      });
+      b.title = title;
+      return b;
+    };
+    row.append(
+      choice(`All ${pieces}`, 'all', `Rename the net ${net}: every place stays connected`),
+      choice('Just this one', 'one', `Only the selected wiring becomes ${name}`),
+    );
+    const cancel = button('Cancel', () => dlg.close());
+    cancel.className = 'secondary';
+    row.append(cancel);
+    dlg.append(row);
+    dlg.addEventListener('close', () => {
+      resolve(pick);
+      dlg.remove();
+    });
+    document.body.append(dlg);
+    dlg.showModal();
+    (row.querySelector('button') as HTMLButtonElement | null)?.focus();
+  });
 }
 
 /** Ask which net name survives a join (undefined if cancelled). */

@@ -29,7 +29,7 @@ import { ClearanceChecker, type Conflict, type ObstacleGrid } from '../model/drc
 import { findDetour, findPath, type Detour } from '../edit/walkaround';
 import { addRoute, anchors, bend45, copperLayers, traceWidth, viaDrill, type Anchor, type Leg } from '../edit/route';
 import { addWire, cleanPath, sheetPins, snapPoints, touchAt, usualWireWidth, type WireResult } from '../edit/wire';
-import { renameNet, renamePart, setPartValue, setTraceProps, smash, unsmash, type TracePatch } from '../edit/properties';
+import { renameNet, renamePart, renameSegment, setPartValue, setTraceProps, smash, unsmash, type TracePatch } from '../edit/properties';
 import { setSegmentLabel } from '../edit/netlabels';
 import {
   addComponent, addGate, addItem, addVariant, autoConnect, connectPin, copyItem, deleteVariant, duplicateItem, lcscNumber, nextPadName,
@@ -477,6 +477,11 @@ export class Editor {
 
   renameNet(oldName: string, newName: string): string | undefined {
     return this.property(`Rename net ${oldName}`, (tx) => renameNet(this.project, oldName, newName, tx, this.index()));
+  }
+
+  /** Rename one piece of a net's wiring only (the rest keep the name they shared). */
+  renameSegment(net: O.Net, segment: O.Segment, newName: string): string | undefined {
+    return this.property(`Rename wiring of ${net.name}`, (tx) => renameSegment(this.project, net, segment, newName, tx, this.index()));
   }
 
   /** Move objects by typing a position: the point `from` (e.g. a pin's origin) goes to `to`. */
