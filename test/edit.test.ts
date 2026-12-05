@@ -227,6 +227,20 @@ describe('delete', () => {
     expect(run((t) => expect(deleteTargets(p, [gateT('L1')], t)).toEqual(['L1'])).empty).toBe(true);
     expect(run((t) => expect(deleteTargets(p, [fpT('L1')], t)).toEqual(['L1'])).empty).toBe(true);
   });
+
+  it('locks and unlocks footprints as one undo step each', () => {
+    expect(editor.setLocked([fpT('L1'), gateT('L1')], true)).toBe(1);
+    expect(fp('L1').locked).toBe(true);
+    expect(editor.editable([fpT('L1')])).toEqual([]);
+    expect(editor.setLocked([fpT('L1')], true)).toBe(0);
+    expect(editor.setLocked([fpT('L1')], false)).toBe(1);
+    expect('locked' in fp('L1')).toBe(false);
+    unchanged();
+    editor.undo();
+    expect(fp('L1').locked).toBe(true);
+    editor.undo();
+    unchanged();
+  });
 });
 
 describe('properties', () => {

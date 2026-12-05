@@ -688,6 +688,18 @@ export class Editor {
     return n;
   }
 
+  /** Lock or unlock board footprints (locked ones stay put: move, place, delete skip them). Returns how many changed. */
+  setLocked(targets: Target[], on: boolean): number {
+    const tx = new Transaction(on ? 'Lock' : 'Unlock');
+    for (const t of targets) {
+      if (t.kind !== 'footprint' || !!t.footprint.locked === on || tx.subjects.includes(t.footprint)) continue;
+      tx.run(set(t.footprint, { locked: on ? true : undefined }));
+      tx.subjects.push(t.footprint);
+    }
+    if (tx.subjects.length) this.push(tx);
+    return tx.subjects.length;
+  }
+
   undo(): object[] {
     const tx = this.history.undo();
     if (tx) this.onChange();

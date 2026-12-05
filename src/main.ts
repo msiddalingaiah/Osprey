@@ -1995,6 +1995,16 @@ function commandButtons(): HTMLElement[] {
       : 'Detach the name and value texts so they can be moved on their own';
     grid.append(b);
   }
+  // Lock/unlock board footprints: works on locked ones too (that's how they get unlocked).
+  const fps = ts.flatMap((t) => (t.kind === 'footprint' ? [t.footprint] : []));
+  if (fps.length) {
+    const allLocked = fps.every((f) => f.locked);
+    const b = button(allLocked ? 'Unlock' : 'Lock', () => lockCmd(!allLocked));
+    b.title = allLocked
+      ? 'Let the part be moved, rotated, deleted and placed again'
+      : 'Keep the part where it is: move, rotate, delete, Place and Arrange leave it alone';
+    grid.append(b);
+  }
   out.push(grid);
   return out;
 }
@@ -2245,6 +2255,12 @@ function smashCmd(on: boolean): void {
   if (!editor) return;
   const n = editor.setSmashed(selectedTargets(), on);
   flash(n ? `${on ? 'Smashed' : 'Unsmashed'} ${n} part(s)` : `Nothing to ${on ? 'smash' : 'unsmash'}`);
+}
+
+function lockCmd(on: boolean): void {
+  if (!editor) return;
+  const n = editor.setLocked(selectedTargets(), on);
+  flash(n ? `${on ? 'Locked' : 'Unlocked'} ${n} part(s)` : `Nothing to ${on ? 'lock' : 'unlock'}`);
 }
 
 /**
