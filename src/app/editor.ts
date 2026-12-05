@@ -28,8 +28,8 @@ import type { DruFile } from '../model/rules';
 import { ClearanceChecker, type Conflict, type ObstacleGrid } from '../model/drc';
 import { findDetour, findPath, type Detour } from '../edit/walkaround';
 import { addRoute, anchors, bend45, copperLayers, traceWidth, viaDrill, type Anchor, type Leg } from '../edit/route';
-import { addWire, cleanPath, sheetPins, snapPoints, touchAt, usualWireWidth, type WireResult } from '../edit/wire';
-import { renameNet, renamePart, renameSegment, setPartValue, setTraceProps, smash, unsmash, type TracePatch } from '../edit/properties';
+import { addWire, cleanPath, nextNetName, sheetPins, snapPoints, touchAt, usualWireWidth, type WireResult } from '../edit/wire';
+import { renameNet, renamePart, renameSegment, renameVia, setPartValue, setTraceProps, smash, unsmash, type TracePatch } from '../edit/properties';
 import { setSegmentLabel } from '../edit/netlabels';
 import {
   addComponent, addGate, addItem, addVariant, autoConnect, connectPin, copyItem, deleteVariant, duplicateItem, lcscNumber, nextPadName,
@@ -40,7 +40,6 @@ import {
 import { isEditable, mirrorAbout, rotationAbout, transformTargets, translation } from '../edit/transform';
 import type { Target } from '../scene/types';
 import { collect, coreDistance, type Item } from '../model/copper';
-import { inIsland, pourFills } from '../model/pour';
 
 export class Editor {
   readonly history = new History();
@@ -477,6 +476,11 @@ export class Editor {
 
   renameNet(oldName: string, newName: string): string | undefined {
     return this.property(`Rename net ${oldName}`, (tx) => renameNet(this.project, oldName, newName, tx, this.index()));
+  }
+
+  /** Put one via on the net of another name (or a new net); the rest of its net stays. */
+  renameVia(net: O.Net, via: O.Via, newName: string): string | undefined {
+    return this.property(`Via net ${net.name}`, (tx) => renameVia(this.project, net, via, newName, tx, this.index()));
   }
 
   /** Rename one piece of a net's wiring only (the rest keep the name they shared). */
@@ -1537,9 +1541,9 @@ export class PourSession {
 }
 
 /**
- * Placing vias, one per click (each one undo step), e.g. to stitch a ground pour. A via takes
- * the net of the copper under the cursor (a pad, trace, via or poured copper), else the net of
- * the last via placed, else the usual pour net (GND). Its drill is the net class's, else the
+ * Placing vias, one per click (each one undo step). A via takes the net of the copper under the
+ * cursor (a pad, trace or via); anywhere else (poured copper too, which clears around it) it is
+ * a new net of its own (N$n), to name or connect in the inspector. Its drill is the net class's, else the
  * board's usual one. A via that would break a clearance rule is refused unless forced.
  */
 export class ViaSession {
@@ -1549,10 +1553,10 @@ export class ViaSession {
   private checker!: ClearanceChecker;
   /** The copper under the cursor (a via there takes its net). */
   over: { net: string; label: string } | undefined;
+  /** The new net's name a via elsewhere would get. */
+  private fresh = '';
   /** Whether the cursor snapped onto a pad, via or trace end. */
   snapped = false;
-  /** The net of the last via placed. */
-  private lastNet: string | undefined;
   /** Rules a via at the cursor would break (nearest first). */
   conflicts: Conflict[] = [];
 
@@ -1569,7 +1573,12 @@ export class ViaSession {
 
   /** The net a via at the cursor would be on. */
   get net(): string | undefined {
-    return this.over?.net ?? this.lastNet ?? defaultPourNet(this.editor.project);
+    return this.over?.net ?? this.fresh;
+  }
+
+  /** Whether a via at the cursor would start a new net. */
+  get newNet(): boolean {
+    return !this.over;
   }
 
   get drill(): number {
@@ -1606,9 +1615,9 @@ export class ViaSession {
     if (this.editor.project.nets.find((n) => n.name === net)?.vias?.some((v) => Math.abs(v.at[0] - this.cursor[0]) < 1e-4 && Math.abs(v.at[1] - this.cursor[1]) < 1e-4)) return 'exists';
     if (this.conflicts.length && !force) return 'blocked';
     const tx = new Transaction(`Via on ${net}`);
+    if (!this.editor.project.nets.some((n) => n.name === net)) tx.run(insert(this.editor.project.nets, { name: net }));
     addRoute(this.editor.project, net, [], [this.cursor], tx);
     this.editor.push(tx);
-    this.lastNet = net;
     this.refresh();
     return 'placed';
   }
@@ -1619,6 +1628,7 @@ export class ViaSession {
     this.anchors = anchors(this.editor.project, index);
     this.checker = new ClearanceChecker(this.editor.project, index);
     this.items = collect(this.editor.project, this.checker.rules, index);
+    this.fresh = nextNetName(this.editor.project);
     this.update();
   }
 
@@ -1628,16 +1638,13 @@ export class ViaSession {
     this.conflicts = net ? this.checker.via(net, this.cursor, this.drill) : [];
   }
 
-  /** The copper of a net at a point, on any layer: pads, traces and vias first, then pours. */
+  /** The copper of a net at a point, on any layer: pads, traces and vias (not pours). */
   private copperAt([x, y]: O.Pt): { net: string; label: string } | undefined {
     const pt = { t: 'cap' as const, a: { x, y }, b: { x, y }, r: 0 };
     for (const it of this.items) {
       if (it.net.startsWith('\u0000')) continue; // pads on no net
       if (x < it.box.minX || x > it.box.maxX || y < it.box.minY || y > it.box.maxY) continue;
       if (it.shapes.some((s) => coreDistance(pt, s).d - s.r <= 1e-6)) return { net: it.net, label: it.label };
-    }
-    for (const f of pourFills(this.editor.project).values()) {
-      if (f.islands.some((isl) => inIsland(isl, { x, y }))) return { net: f.net, label: `pour of ${f.net}` };
     }
     return undefined;
   }

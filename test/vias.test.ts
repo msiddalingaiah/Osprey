@@ -1,11 +1,13 @@
-// Placing vias on their own (e.g. stitching a pour): the net comes from the copper under the
-// cursor, the drill from the board, and clearance is checked.
+// Placing vias on their own: the net comes from the pad, trace or via under the cursor, else
+// a new net of its own (a pour doesn't count: it clears around the via); the drill from the
+// board, and clearance is checked. A placed via can move to another net by name.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Editor } from '../src/app/editor';
 import { anchors, DEFAULT_VIA_DRILL, viaDrill } from '../src/edit/route';
+import { nextNetName } from '../src/edit/wire';
 import { readProject, writeProject } from '../src/model/file';
 import { inIsland, pourFills } from '../src/model/pour';
 import type * as O from '../src/model/types';
@@ -30,7 +32,7 @@ function inPour(name: string): { x: number; y: number } {
     for (let x = 2; x < 35; x += 0.635) {
       if (!f.islands.some((isl) => inIsland(isl, { x, y }))) continue;
       s.moveTo({ x, y }, false, 0.01);
-      if (s.over?.net === name && !s.snapped && s.conflicts.length === 0) return s.at;
+      if (!s.over && !s.snapped && s.conflicts.length === 0) return s.at;
     }
   }
   throw new Error(`no free spot in the ${name} pour`);
@@ -43,29 +45,42 @@ describe('placing vias', () => {
     expect(viaDrill(p, 'GND')).toBe(0.35);
   });
 
-  it("a click in a pour adds a via on the pour's net, as one undo step", () => {
+  it('a click away from pads, traces and vias (in a pour too) adds a via on a new net, as one undo step', () => {
     const at = inPour('GND');
-    const before = net('GND').vias?.length ?? 0;
+    const fresh = nextNetName(p);
     const s = editor.beginVias(grid)!;
     s.moveTo(at, false, 0.01);
-    expect(s.net).toBe('GND');
+    expect(s.newNet).toBe(true);
+    expect(s.net).toBe(fresh);
     expect(s.click()).toBe('placed');
-    expect(net('GND').vias).toHaveLength(before + 1);
-    expect(net('GND').vias!.at(-1)).toEqual({ at: [at.x, at.y], drill: viaDrill(p, 'GND') });
-    expect(editor.history.undoLabel).toBe('Via on GND');
-    // A second click on the same spot adds nothing.
+    expect(net(fresh).vias).toEqual([{ at: [at.x, at.y], drill: viaDrill(p, fresh) }]);
+    expect(editor.history.undoLabel).toBe(`Via on ${fresh}`);
+    // On the via just placed: its net, and a second click adds nothing.
+    expect(s.net).toBe(fresh);
     expect(s.click()).toBe('exists');
+    // Elsewhere, the next via gets another new net.
+    s.moveTo(inPour('GND'), false, 0.01);
+    expect(s.net).not.toBe(fresh);
     editor.undo();
     expect(writeProject(p)).toBe(ORIGINAL);
   });
 
-  it("snaps onto a pad and takes its net", () => {
+  it('snaps onto a pad and takes its net', () => {
     const pad = anchors(p).find((a) => a.kind === 'pad' && a.net === 'N$1')!;
     const s = editor.beginVias(grid)!;
     s.moveTo({ x: pad.at[0] + 0.1, y: pad.at[1] }, false, 0.3);
     expect(s.snapped).toBe(true);
     expect(s.at).toEqual({ x: pad.at[0], y: pad.at[1] });
     expect(s.net).toBe('N$1');
+    expect(s.newNet).toBe(false);
+  });
+
+  it('snaps onto a via and takes its net', () => {
+    const v = anchors(p).find((a) => a.kind === 'via')!;
+    const s = editor.beginVias(grid)!;
+    s.moveTo({ x: v.at[0] + 0.05, y: v.at[1] }, false, 0.3);
+    expect(s.net).toBe(v.net);
+    expect(s.newNet).toBe(false);
   });
 
   it('refuses a via that breaks clearance unless forced', () => {
@@ -79,21 +94,51 @@ describe('placing vias', () => {
     }
     expect(s.net).not.toBe('N$1');
     expect(s.conflicts.length).toBeGreaterThan(0);
-    const n = net(s.net!).vias?.length ?? 0;
+    const name = s.net!;
+    const n = net(name)?.vias?.length ?? 0;
     expect(s.click()).toBe('blocked');
-    expect(net(s.net!).vias?.length ?? 0).toBe(n);
+    expect(net(name)?.vias?.length ?? 0).toBe(n);
     expect(s.click(true)).toBe('placed');
-    expect(net(s.net!).vias).toHaveLength(n + 1);
+    expect(net(name).vias).toHaveLength(n + 1);
+  });
+});
+
+describe('a via on another net', () => {
+  const place = () => {
+    const s = editor.beginVias(grid)!;
+    s.moveTo(inPour('GND'), false, 0.01);
+    const name = s.net!;
+    s.click();
+    return net(name);
+  };
+
+  it('a via alone on its net: naming it renames the net, or connects it to the net of that name', () => {
+    const n = place();
+    const via = n.vias![0]!;
+    expect(editor.renameVia(n, via, 'TP1')).toBeUndefined();
+    expect(n.name).toBe('TP1');
+    const gnd = net('GND').vias?.length ?? 0;
+    expect(editor.renameVia(n, via, 'gnd')).toBeUndefined();
+    expect(p.nets.includes(n)).toBe(false);
+    expect(net('GND').vias).toHaveLength(gnd + 1);
+    expect(net('GND').vias).toContain(via);
   });
 
-  it('away from copper, uses the last via\'s net', () => {
-    const at = inPour('VCC');
-    const s = editor.beginVias(grid)!;
-    s.moveTo(at, false, 0.01);
-    expect(s.click()).toBe('placed');
-    // Outside the board: no copper there.
-    s.moveTo({ x: -5, y: -5 }, false, 0.01);
-    expect(s.over).toBeUndefined();
-    expect(s.net).toBe('VCC');
+  it('a via of a net with more: just it moves (to a new net or one of that name); undo restores', () => {
+    const gnd = net('GND');
+    const via = gnd.vias![0]!;
+    const count = gnd.vias!.length;
+    expect(editor.renameVia(gnd, via, 'Stitch')).toBeUndefined();
+    expect(gnd.vias ?? []).toHaveLength(count - 1);
+    expect(net('Stitch').vias).toEqual([via]);
+    expect(editor.history.undoLabel).toBe('Move via of GND to new net Stitch');
+    editor.undo();
+    expect(writeProject(p)).toBe(ORIGINAL);
+    const vcc = net('VCC').vias?.length ?? 0;
+    expect(editor.renameVia(gnd, via, 'VCC')).toBeUndefined();
+    expect(net('VCC').vias).toHaveLength(vcc + 1);
+    expect(editor.history.undoLabel).toBe('Move via of GND into VCC');
+    editor.undo();
+    expect(writeProject(p)).toBe(ORIGINAL);
   });
 });

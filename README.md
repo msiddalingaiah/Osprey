@@ -105,7 +105,12 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   undo step. Joining into a supply net (GND, say) works the same; a supply net itself keeps its
   name. Net names keep the case you type (`Sense` stays `Sense`; part names are upper case) but
   match without regard to it: `sense` joins `Sense`, whose spelling stays, so no two nets
-  differ only in case. Block descriptions match net names the same way. The Eagle export
+  differ only in case. Block descriptions match net names the same way.
+  When the net is connected by name in several places, Enter on the Net field of a wire asks:
+  **All** renames the net, **Just this one** moves only that piece of wiring (to a new net, or
+  the net of that name). A via works the same: on a net with other copper or connections you
+  choose between renaming the whole net and putting just the via on the new (or named) net.
+  Board copper left joining the two shows up in DRC. The Eagle export
   writes net names upper case, as Eagle has them.
 - **Net labels** (schematic): renaming a net shows its new name: each piece of its wiring
   without a label gets one at a loose wire end (text running away from the wire), else in the
@@ -192,9 +197,9 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   x, y in mm, to type a position exactly. Its net, layer, width, isolation,
   rank, fill, thermals and orphans are edited in the inspector.
 - **Placing vias** (board): the **Via** button places vias one click at a time (each its own
-  undo step), e.g. to stitch a ground pour. A via takes the net of the copper under it (pad,
-  trace, via or poured copper), else the last via's net, else GND; it snaps onto pads, vias and
-  trace ends. The drill is the net class's, else the board's usual one, else 0.35 mm (13.8 mil:
+  undo step). A via on a pad, trace or via takes its net; anywhere else (in a pour too, which
+  clears around it) it starts a new net of its own (N$n), named or connected in the inspector
+  (stitching a ground pour: name a via GND). It snaps onto pads, vias and trace ends. The drill is the net class's, else the board's usual one, else 0.35 mm (13.8 mil:
   what most Eagle boards use). A via that breaks clearance is refused; Shift+click places it
   anyway.
 - **Stretching drawing lines** (board, schematic): a selected line shows handles on its ends;

@@ -120,6 +120,37 @@ export function renameSegment(project: O.Project, net: O.Net, segment: O.Segment
   return undefined;
 }
 
+/** Whether a via is all its net has (then renaming the via renames, or joins, the net). */
+export function viaAlone(net: O.Net, via: O.Via): boolean {
+  return net.vias?.length === 1 && net.vias[0] === via && !net.segments?.length && !net.traces?.length && !net.pours?.length && !net.pads?.length;
+}
+
+/**
+ * Put one via on another net: the net of the new name (connected by name), or a new net. The
+ * rest of its old net stays as it was. A via that is all its net has renames (or joins) the net.
+ */
+export function renameVia(project: O.Project, net: O.Net, via: O.Via, raw: string, tx: Transaction, index = new ProjectIndex(project)): string | undefined {
+  if (!net.vias?.includes(via)) return `That via isn't on ${net.name}`;
+  if (viaAlone(net, via)) return renameNet(project, net.name, raw, tx, index);
+  const name = normalizeNetName(raw);
+  const problem = nameProblem(name, 'net');
+  if (problem) return problem;
+  if (sameNetName(name, net.name)) return undefined;
+  tx.run(remove(net.vias, via));
+  tx.run(dropIfEmpty(net, 'vias'));
+  const into = project.nets.find((n) => n !== net && sameNetName(n.name, name));
+  if (into) {
+    tx.label = `Move via of ${net.name} into ${into.name}`;
+    if (!into.vias) tx.run(set(into, { vias: [] }));
+    tx.run(insert(into.vias!, via));
+  } else {
+    tx.label = `Move via of ${net.name} to new net ${name}`;
+    tx.run(insert(project.nets, { name, vias: [via] } as O.Net));
+  }
+  tx.subjects.push(via);
+  return undefined;
+}
+
 /** Why a net's name is fixed by power connections, if it is. */
 export function supplyReason(project: O.Project, net: O.Net, index: ProjectIndex): string | undefined {
   const s = supplySource(project, net, index);

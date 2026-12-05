@@ -14,7 +14,7 @@ import { parseEagle } from './eagle/parse';
 import { parseClip, type Clip, type Pasted } from './edit/clipboard';
 import type { Layer } from './eagle/types';
 import type { Point } from './geom/transform';
-import { componentName, ProjectIndex } from './model/derive';
+import { componentName, ProjectIndex, sameNetName } from './model/derive';
 import { drc, type DrcResult, type Violation } from './model/drc';
 import { erc, ercKey, type ErcProblem, type ErcResult } from './model/erc';
 import { readLibrary, readProject, writeLibrary } from './model/file';
@@ -28,7 +28,7 @@ import { importEagle, importLibrary, importLibraryFile } from './model/import-ea
 import type * as O from './model/types';
 import { buildBoardScene } from './scene/board';
 import { airwireNets, hideAirwires, type AirwireNet } from './scene/airwires';
-import { supplyReason } from './edit/properties';
+import { supplyReason, viaAlone } from './edit/properties';
 import { MIN_PRACTICAL_WIDTH, milToMm, parseWidth, TRACE_WIDTHS_MIL, traceWidth, widthLabel } from './edit/route';
 import { isGroundNet } from './model/placement';
 import { indexScene, type SceneIndex } from './scene/index';
@@ -2295,9 +2295,27 @@ function propertyFields(o: Owner): { table: HTMLTableElement; covers: Set<string
     const seg = (t?.kind === 'wire' || t?.kind === 'netlabel' || t?.kind === 'junction') && 'pins' in t.segment ? (t.segment as O.Segment) : undefined;
     const netObj = project?.nets.find((n) => n.name === net);
     const pieces = netObj?.segments?.length ?? 0;
+    const via = t?.kind === 'via' ? t.via : undefined;
     rows.push(['Net', 'net', net, (v) => {
-      if (!seg || !netObj || pieces < 2 || v.trim() === net) return ed.renameNet(net, v);
-      return askRenameScope(net, v.trim(), pieces).then((scope) => (scope === 'one' ? ed.renameSegment(netObj, seg, v) : scope === 'all' ? ed.renameNet(net, v) : null));
+      const name = v.trim();
+      if (!netObj || name === net) return ed.renameNet(net, v);
+      const into = project?.nets.find((n) => n !== netObj && sameNetName(n.name, name));
+      if (via) {
+        // A via on a net with other copper or connections: connect just it, or rename the net.
+        if (viaAlone(netObj, via)) return ed.renameNet(net, v);
+        if (supplyReason(project!, netObj, editor!.index())) return ed.renameVia(netObj, via, v);
+        return askRenameScope(
+          `${net} has other copper or connections. ${into ? `Connect only this via to ${into.name}` : `Put only this via on a new net ${name}`}, or rename all of ${net}${into ? ` (joining ${into.name})` : ''}?`,
+          `Rename all of ${net}`,
+          into ? `Connect this via to ${into.name}` : 'Just this via',
+        ).then((scope) => (scope === 'one' ? ed.renameVia(netObj, via, v) : scope === 'all' ? ed.renameNet(net, v) : null));
+      }
+      if (!seg || pieces < 2) return ed.renameNet(net, v);
+      return askRenameScope(
+        `${net} is connected by name in ${pieces} places. Rename all of them to ${name}, or only the wiring you selected (it disconnects from the rest of ${net})?`,
+        `All ${pieces}`,
+        'Just this one',
+      ).then((scope) => (scope === 'one' ? ed.renameSegment(netObj, seg, v) : scope === 'all' ? ed.renameNet(net, v) : null));
     }]);
     for (const k of ['Net', 'Signal']) covers.add(k);
   }
@@ -2332,6 +2350,7 @@ function propertyFields(o: Owner): { table: HTMLTableElement; covers: Set<string
           flash(
             field === 'net' && undo?.startsWith('Join net') ? `${undo.replace(/^Join/, 'Joined')}: connected by name`
             : field === 'net' && undo?.startsWith('Move wiring of') ? `${undo.replace(/^Move/, 'Moved')}: connected by name, no longer to the rest of ${value}`
+            : field === 'net' && undo?.startsWith('Move via of') ? `${undo.replace(/^Move/, 'Moved')} (DRC lists copper still joining it to ${value})`
             : field === 'net' && undo?.startsWith('Rename wiring of') ? `${undo.replace(/^Rename/, 'Renamed')}: no longer connected to the rest of ${value} (DRC lists board copper still joining them)`
             : lcsc ? `Value changed · ${lcsc}` : `${label} changed`,
           );
@@ -3156,7 +3175,7 @@ function startVias(): void {
   canvas.classList.add('wiring');
   viaBtn.classList.add('active');
   canvas.focus({ preventScroll: true });
-  flash(`Vias (${fmtDrill(vias.drill)} drill): click to place one on the net of the copper under it (else ${vias.net ?? 'the last net'}) · Shift+click ignores clearance · Esc stops`);
+  flash(`Vias (${fmtDrill(vias.drill)} drill): click on a pad, trace or via to place one on its net, elsewhere on a new net (name it in the inspector) · Shift+click ignores clearance · Esc stops`);
   requestRender();
 }
 
@@ -3174,8 +3193,9 @@ const fmtDrill = (mm: number) => `${mm} mm (${(mm / 0.0254).toFixed(1)} mil)`;
 function viaClick(force: boolean): void {
   if (!vias) return;
   const net = vias.net;
+  const fresh = vias.newNet;
   const r = vias.click(force);
-  if (r === 'placed') flash(`Via on ${net} (${fmtDrill(vias.drill)} drill)`);
+  if (r === 'placed') flash(`Via on ${fresh ? `a new net ${net}: select it to name it or connect it to a net` : net} (${fmtDrill(vias.drill)} drill)`);
   else if (r === 'exists') flash(`There's already a via of ${net} here`);
   else if (r === 'nonet') flash('Click on copper of a net to place a via there');
   else flash(`No room for a via of ${net}: ${vias.conflicts[0]!.message.replace(/^Would touch/, 'it would touch')} · Shift+click places it anyway`);
@@ -4274,26 +4294,20 @@ async function finishWire(name?: string): Promise<void> {
   flash(res.joined.length ? `Joined ${res.joined.join(', ')} into ${res.net}` : `Wire on ${res.net}`);
 }
 
-/** Renaming wiring of a net used in several places: all of them, this piece only, or cancel. */
-function askRenameScope(net: string, name: string, pieces: number): Promise<'all' | 'one' | undefined> {
+/** Renaming the net of one object that shares it: the whole net, just this object, or cancel. */
+function askRenameScope(question: string, allLabel: string, oneLabel: string): Promise<'all' | 'one' | undefined> {
   return new Promise((resolve) => {
     let pick: 'all' | 'one' | undefined;
     const dlg = document.createElement('dialog');
     dlg.className = 'choose-net';
-    dlg.append(el('p', '', `${net} is connected by name in ${pieces} places. Rename all of them to ${name}, or only the wiring you selected (it disconnects from the rest of ${net})?`));
+    dlg.append(el('p', '', question));
     const row = el('div', 'choose-net-buttons', '');
-    const choice = (label: string, value: 'all' | 'one', title: string) => {
-      const b = button(label, () => {
+    const choice = (label: string, value: 'all' | 'one') =>
+      button(label, () => {
         pick = value;
         dlg.close();
       });
-      b.title = title;
-      return b;
-    };
-    row.append(
-      choice(`All ${pieces}`, 'all', `Rename the net ${net}: every place stays connected`),
-      choice('Just this one', 'one', `Only the selected wiring becomes ${name}`),
-    );
+    row.append(choice(allLabel, 'all'), choice(oneLabel, 'one'));
     const cancel = button('Cancel', () => dlg.close());
     cancel.className = 'secondary';
     row.append(cancel);
