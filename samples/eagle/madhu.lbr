@@ -2536,7 +2536,7 @@ See https://drawings-pdf.s3.amazonaws.com/11657.pdf</description>
 <smd name="MT1" x="-2.8" y="-1.386" dx="1.8" dy="1.2" layer="1" rot="R90"/>
 <smd name="MT2" x="2.8" y="-1.386" dx="1.8" dy="1.2" layer="1" rot="R90"/>
 <text x="-4.6" y="3.614" size="1.016" layer="25">&gt;NAME</text>
-<text x="-3.33" y="-4.006" size="1.016" layer="27">JST SH 4</text>
+<text x="-3.33" y="-4.006" size="1.016" layer="27">&gt;VALUE</text>
 </package>
 <package name="PA2002NL">
 <description>&lt;b&gt;Pulse Electronics High Isolation Transformer&lt;/b&gt;&lt;p/&gt;
