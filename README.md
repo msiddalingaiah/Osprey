@@ -123,6 +123,8 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   suffix (IN → IN_2), while supply nets (GND, VCC) join the existing net. A name that is free
   is kept, so cut and paste keeps names. The clipboard holds the components the parts use,
   so a selection can be pasted into another project.
+  On the board, copy and paste is for vias: a pasted via keeps the copied via's net, so one
+  GND via pastes as many stitching vias as needed (the net is created if the project lacks it).
 - **Tools ▸ Autoroute** (board): routes the easy part of a board in one undo step. Each SMD pad on
   ground gets a short trace to its own via; then the signal connections, shortest first, go on
   the top layer at the net's width (10 mil by default), with a short run (up to 8 mm) on the
@@ -678,7 +680,7 @@ To cover more (other packages, inductors, ferrite beads), change the filters in
 | Rotate 90° | `R` (Shift+R clockwise), also while moving |
 | Flip to other side (board) / mirror (schematic) | `F`, also while moving |
 | Delete | Del / Backspace |
-| Copy / cut / paste (schematic) | Ctrl+C / Ctrl+X / Ctrl+V; click places the paste, `R`/`F` while floating, Esc cancels |
+| Copy / cut / paste (schematic; vias on the board) | Ctrl+C / Ctrl+X / Ctrl+V; click places the paste, `R`/`F` while floating, Esc cancels |
 | Copper layer for Route and Pour (board) | Layer selector in the toolbar, or `L` |
 | Draw a pour (board) | Pour button; click corners, click the first corner / double-click / Enter closes, `L` layer, `/` any angle, Esc cancels |
 | Place vias (board) | Via button; click places one (net from the copper under it), Shift+click ignores clearance, Esc or right-click stops |

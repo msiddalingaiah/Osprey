@@ -1008,25 +1008,53 @@ function deleteCmd(): void {
 
 /** The selection as a clip, or undefined (with a message) when there's nothing to copy. */
 function copyClip(verb: string): Clip | undefined {
-  if (!editor || view !== 'schematic') {
-    flash(`${verb} works in the schematic`);
+  if (!editor || (view !== 'schematic' && view !== 'board')) {
+    flash(`${verb} works in the schematic, and for vias on the board`);
     return undefined;
   }
-  const clip = editor.copy(selectedTargets());
-  if (!clip) flash(`Select parts, wires or drawing to ${verb.toLowerCase()}`);
+  const clip = editor.copy(selectedTargets(), view);
+  if (!clip) flash(view === 'board' ? `Select vias to ${verb.toLowerCase()} (on the board, copy and paste is for vias)` : `Select parts, wires or drawing to ${verb.toLowerCase()}`);
   return clip;
 }
 
 function describeClip(clip: Clip): string {
   const parts = clip.parts.length;
   const wires = clip.nets.reduce((n, net) => n + net.segments.reduce((m, sg) => m + sg.wires.length, 0), 0);
-  const bits = [parts && `${parts} part${parts > 1 ? 's' : ''}`, wires && `${wires} wire${wires > 1 ? 's' : ''}`, clip.drawing.length && 'drawing'].filter(Boolean);
+  const vias = clip.vias?.length ?? 0;
+  const bits = [
+    parts && `${parts} part${parts > 1 ? 's' : ''}`,
+    wires && `${wires} wire${wires > 1 ? 's' : ''}`,
+    clip.drawing.length && 'drawing',
+    vias && `${vias} via${vias > 1 ? 's' : ''} on ${[...new Set(clip.vias!.map((v) => v.net))].join(', ')}`,
+  ].filter(Boolean);
   return bits.join(', ') || 'selection';
 }
 
+/** Paste vias on the board: they float with the cursor until a click places them. */
+function startBoardPaste(clip: Clip): void {
+  if (!editor) return;
+  stopVias();
+  stopRouting();
+  stopPouring();
+  if (move) commitMove();
+  const r = editor.beginBoardPaste(clip, gridOf);
+  if (!r) {
+    flash(clip.vias?.length ? 'Paste needs a board' : 'On the board, paste places copied vias: copy some first');
+    return;
+  }
+  move = { session: r.session, start: { x: clip.origin[0], y: clip.origin[1] }, drag: false, paste: { targets: r.session.targets, renamed: new Map(), parts: [], libraryNotes: [] } };
+  if (project) freezePours(project, true);
+  selection.clear();
+  canvas.classList.add('moving');
+  canvas.focus({ preventScroll: true });
+  updateMove(cursor, false);
+  flash(`Pasting ${describeClip(clip)}: click to place · Ctrl+V again for more · Esc cancels`);
+}
+
 function startPaste(clip: Clip): void {
+  if (editor && view === 'board') return startBoardPaste(clip);
   if (!editor || view !== 'schematic') {
-    flash('Paste works in the schematic');
+    flash('Paste works in the schematic, and for vias on the board');
     return;
   }
   stopPlacing();
@@ -1034,7 +1062,10 @@ function startPaste(clip: Clip): void {
   stopRouting();
   if (move) commitMove();
   const r = editor.beginPaste(clip, Number(sheetSelect.value || 0), gridOf);
-  if (!r) return;
+  if (!r) {
+    if (clip.vias?.length) flash('Copied vias paste on the board');
+    return;
+  }
   move = { session: r.session, start: { x: clip.origin[0], y: clip.origin[1] }, drag: false, paste: r.pasted };
   if (project) freezePours(project, true);
   selection.clear();

@@ -1,6 +1,7 @@
-// Copy and paste of schematic selections. A clip is self-contained JSON: the parts, gates,
-// wiring and drawing that were selected, plus the library items the parts use, so it can be
-// pasted into another project.
+// Copy and paste of schematic selections, and of vias on the board. A clip is self-contained
+// JSON: the parts, gates, wiring and drawing that were selected, plus the library items the
+// parts use, so it can be pasted into another project; or the board vias selected, each with
+// its net's name: a pasted via joins that net (several GND vias from one), created if missing.
 //
 // Names stay unique: a part or net keeps its name when the project doesn't use it (so cut and
 // paste keeps names); otherwise parts get the next free number for their prefix, automatic nets
@@ -42,6 +43,13 @@ export interface Clip {
   gates: O.GatePlacement[];
   nets: ClipNet[];
   drawing: O.Graphic[];
+  /** Board vias, each with the name of its net. */
+  vias?: ClipVia[];
+}
+
+export interface ClipVia {
+  net: string;
+  via: O.Via;
 }
 
 const EPS = 1e-4;
@@ -94,7 +102,13 @@ export function copyTargets(project: O.Project, targets: Target[], grid: number,
     cn.segments.push(seg);
   }
   const drawing = targets.flatMap((t) => (t.kind === 'drawing' && t.doc === 'schematic' ? [structuredClone(t.graphic)] : []));
-  if (!gates.length && !nets.size && !drawing.length) return undefined;
+  const vias: ClipVia[] = targets.flatMap((t) => {
+    if (t.kind !== 'via') return [];
+    const via = structuredClone(t.via);
+    delete via.group;
+    return [{ net: t.net.name, via }];
+  });
+  if (!gates.length && !nets.size && !drawing.length && !vias.length) return undefined;
 
   // Library items the parts use.
   const library: O.Library = { symbols: [], footprints: [], components: [] };
@@ -117,6 +131,7 @@ export function copyTargets(project: O.Project, targets: Target[], grid: number,
   const ys: number[] = [];
   const add = (p: O.Pt) => (xs.push(p[0]), ys.push(p[1]));
   for (const g of gates) add(g.at);
+  for (const v of vias) add(v.via.at);
   for (const n of nets.values()) for (const s of n.segments) for (const w of s.wires) (add(w.line[0]), add(w.line[1]));
   for (const d of drawing) {
     if ('line' in d) d.line.forEach(add);
@@ -139,6 +154,7 @@ export function copyTargets(project: O.Project, targets: Target[], grid: number,
     gates: structuredClone(gates),
     nets: [...nets.values()],
     drawing,
+    ...(vias.length ? { vias } : {}),
   };
 }
 
@@ -242,6 +258,23 @@ export function pasteClip(project: O.Project, clip: Clip, sheet: O.Sheet, tx: Tr
     targets.push({ kind: 'drawing', doc: 'schematic', graphic, container: sheet.drawing });
   }
   return { targets, renamed, parts: [...partName.values()], libraryNotes };
+}
+
+/** Add a clip's vias to the board, at the positions they were copied from, each on its net. */
+export function pasteVias(project: O.Project, clip: Clip, tx: Transaction): Target[] {
+  const targets: Target[] = [];
+  for (const cv of clip.vias ?? []) {
+    let net = netByName(project, cv.net);
+    if (!net) {
+      net = { name: cv.net };
+      tx.run(insert(project.nets, net));
+    }
+    if (!net.vias) tx.run(set(net, { vias: [] }));
+    const via = structuredClone(cv.via);
+    tx.run(insert(net.vias!, via));
+    targets.push({ kind: 'via', net, via });
+  }
+  return targets;
 }
 
 const AUTO = /^N\$\d+$/;

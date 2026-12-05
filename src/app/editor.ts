@@ -12,7 +12,7 @@ import type * as O from '../model/types';
 import type { Grid, Project } from '../model/types';
 import { deleteTargets } from '../edit/delete';
 import { History, insert, remove, set, Transaction } from '../edit/ops';
-import { copyTargets, pasteClip, type Clip, type Pasted } from '../edit/clipboard';
+import { copyTargets, pasteClip, pasteVias, type Clip, type Pasted } from '../edit/clipboard';
 import { copyBlock, type CopyBlockOptions, type CopyBlockResult } from '../edit/subcircuit';
 import { wirePinToNet } from '../edit/connect';
 import { addToLibrary, createPart, gatesToPlace, updateFromLibrary } from '../edit/place';
@@ -98,9 +98,24 @@ export class Editor {
     return new PlaceSession(this, source, componentId, variant, technology, sheet, grid);
   }
 
-  /** Copy schematic targets to a clip (undefined if nothing among them can be copied). */
-  copy(targets: Target[]): Clip | undefined {
-    return copyTargets(this.project, targets, this.grid('schematic'), this.index());
+  /** Copy schematic targets (or board vias) to a clip (undefined if nothing among them can be copied). */
+  copy(targets: Target[], view: 'schematic' | 'board' = 'schematic'): Clip | undefined {
+    return copyTargets(this.project, targets, this.grid(view), this.index());
+  }
+
+  /** Paste a clip's vias onto the board, floating as a move until placed (one undo step). */
+  beginBoardPaste(clip: Clip, grid: (alt: boolean) => number): { session: MoveSession; count: number } | undefined {
+    if (!this.project.board) return undefined;
+    const tx = new Transaction('');
+    const targets = pasteVias(this.project, clip, tx);
+    if (!targets.length) {
+      tx.revert();
+      return undefined;
+    }
+    const nets = [...new Set(clip.vias!.map((v) => v.net))];
+    tx.label = `Paste ${targets.length > 1 ? `${targets.length} vias` : 'via'} on ${nets.join(', ')}`;
+    const origin = { x: clip.origin[0], y: clip.origin[1] };
+    return { session: new MoveSession(this, targets, grid, origin, origin, tx), count: targets.length };
   }
 
   /**

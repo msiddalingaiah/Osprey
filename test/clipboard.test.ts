@@ -165,3 +165,40 @@ describe('paste and place', () => {
     expect(editor.history.canUndo).toBe(false);
   });
 });
+
+describe('vias', () => {
+  const viaT = (netName: string, i = 0): Target => {
+    const n = p.nets.find((x) => x.name === netName)!;
+    return { kind: 'via', net: n, via: n.vias![i]! };
+  };
+
+  it('a copied via pastes on its net, as often as wanted; one undo step each', () => {
+    const gnd = p.nets.find((n) => n.name === 'GND')!;
+    const count = gnd.vias!.length;
+    const clip = parseClip(JSON.stringify(editor.copy([viaT('GND')], 'board')))!;
+    expect(clip.vias).toHaveLength(1);
+    expect(clip.vias![0]!.net).toBe('GND');
+    for (const k of [1, 2]) {
+      const r = editor.beginBoardPaste(clip, () => 0.127)!;
+      r.session.moveBy({ x: 2 * k, y: 0 }, false);
+      r.session.commit();
+      expect(gnd.vias).toHaveLength(count + k);
+      expect(editor.history.undoLabel).toBe('Paste via on GND');
+    }
+    // Moved with the cursor (onto the board grid).
+    expect(Math.abs(gnd.vias!.at(-1)!.at[0] - (clip.vias![0]!.via.at[0] + 4))).toBeLessThan(0.127);
+    editor.undo();
+    editor.undo();
+    expect(writeProject(p)).toBe(ORIGINAL);
+  });
+
+  it("a via's net is created when the project lacks it; a schematic paste ignores vias", () => {
+    const clip = editor.copy([viaT('GND')], 'board')!;
+    const other = readProject(ORIGINAL);
+    other.nets = other.nets.filter((n) => n.name !== 'GND');
+    const ed = new Editor(other, () => {});
+    ed.beginBoardPaste(clip, () => 0.127)!.session.commit();
+    expect(other.nets.find((n) => n.name === 'GND')?.vias).toHaveLength(1);
+    expect(editor.beginPaste(clip, 0, () => 2.54)).toBeUndefined();
+  });
+});
