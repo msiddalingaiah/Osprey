@@ -137,7 +137,12 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   fits, or first). Where no straight stub fits, the via goes on the nearest clear spot around
   the pad. No via goes on an SMD pad (solder would wick down it in reflow): signal vias keep
   0.1 mm from every SMD pad, or at least off it where that is the only way through; a
-  connection that fits only through a via in a pad is left as an airwire.
+  connection that fits only through a via in a pad is left as an airwire. A route that meets
+  its own net's copper on the way joins it there rather than crossing it, and a wild detour (a
+  route more than 2.5 times its connection's length plus 4 mm) is not taken: it would wind round
+  other parts and cross its own net, which reads as an overlap at a glance. The connection stays
+  an airwire to route by hand, and Place, which routes its candidates, favours placements
+  without one.
   Routes go around obstacles and are checked against the design rules before they are added;
   nothing is ripped up, so what doesn't route stays an airwire to finish by hand. What is
   already routed stays as it is (route the tricky parts by hand first; running it again only
@@ -159,11 +164,17 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   placement rules' edge clearance. Simulated annealing searches it (six runs: one from the
   placement as it is, the rest from random starts), and the best results are routed on a copy
   to pick the one that routes shortest and cleanest (no unrouted connections, no via on a pad,
-  few detours). Locked parts stay put; a layout group moves and turns whole, copper and all;
+  few detours). If the best still leaves a connection unrouted, the part at the end with fewer
+  signal connections (a programming header with one, say; supply pins don't count) is tried at
+  the cheapest spots within 12 mm of the other end, the rest settled around it with a short
+  polish, each routed, and the best kept if it routes better. Locked parts stay put; a layout group moves and turns whole, copper and all;
   a net whose pads are all on locked parts keeps its traces (a bus passed straight through, say)
   and the parts keep clear of them; other traces on nets of moved parts are taken up. With no
-  outline, one is made (twice the parts' area, 2:1). It runs in the background (a worker), with
-  progress in the status bar, and takes a minute or two on a 20-part board. **Tools ▸ Polish
+  outline, one is made (twice the parts' area, 2:1). It runs in the background, the runs at
+  once across workers (one per processor core but one, at least two), with a progress panel
+  (what is going on, a bar, and **Cancel**, or Esc: nothing changes). Each run has its own seed,
+  so the result is the same however many run at once. A full Place takes about 2 minutes 20
+  seconds for a 20-part board one run at a time; with four cores it is about a third of that. **Tools ▸ Polish
   placement** does the same from the placement as it is, with small moves only: it improves a
   placement without rearranging it.
 - **Placement preferences** (File ▸ Preferences ▸ Placement, kept in the browser): the least gap

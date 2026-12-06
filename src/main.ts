@@ -32,7 +32,7 @@ import { supplyReason, viaAlone } from './edit/properties';
 import { MIN_PRACTICAL_WIDTH, milToMm, parseWidth, TRACE_WIDTHS_MIL, traceWidth, widthLabel } from './edit/route';
 import { boardArea, isGroundNet } from './model/placement';
 import { DEFAULT_PLACE_PREFS, type PlacePrefs } from './edit/autoplace';
-import type { PlaceReply, PlaceRequest } from './app/place-worker';
+import { PlaceJob, type PlaceProgress } from './app/place-jobs';
 import { indexScene, type SceneIndex } from './scene/index';
 import { buildLibraryScene, libraryItemProps, type LibraryItemKind, type LibraryItemRef } from './scene/library';
 import { libraryProject } from './edit/library';
@@ -2230,13 +2230,44 @@ function setPlacePref(k: keyof PlacePrefs, v: string): void {
 }
 
 /** A placement being worked out, if one is. */
-let placeWorker: Worker | undefined;
+/** A placement being worked out, if one is, and its progress panel. */
+let placeJob: { job: PlaceJob; panel: HTMLElement } | undefined;
 
-/** Place the board's unlocked parts (or polish the placement as it is), in a worker. */
+/**
+ * The progress panel while placing: what is going on, a bar, and Cancel (Esc too). Placing
+ * runs in workers (app/place-jobs.ts), so the editor stays usable; a change to the board
+ * meanwhile means the result is not applied.
+ */
+function placePanel(polish: boolean, cancel: () => void): { panel: HTMLElement; show: (p: PlaceProgress) => void } {
+  const panel = el('div', 'place-progress', '');
+  panel.setAttribute('role', 'status');
+  const label = el('div', 'place-progress-label', polish ? 'Polishing the placement…' : 'Placing…');
+  const bar = Object.assign(document.createElement('progress'), { max: 1, value: 0 });
+  const stop = button('Cancel', cancel);
+  stop.title = 'Stop placing: nothing changes (Esc)';
+  panel.append(label, bar, stop);
+  document.body.append(panel);
+  return {
+    panel,
+    show: (p) => {
+      label.textContent = `${p.what}…`;
+      bar.value = p.fraction;
+    },
+  };
+}
+
+/** Cancel placing, if it is under way (Esc, or the panel's Cancel). */
+function cancelPlacing(): boolean {
+  if (!placeJob) return false;
+  placeJob.job.cancel();
+  return true;
+}
+
+/** Place the board's unlocked parts (or polish the placement as it is), in workers. */
 function placeCmd(polish = false): void {
   if (!editor || !editable() || view !== 'board' || !project?.board) return;
-  if (placeWorker) {
-    flash('Placing is already under way');
+  if (placeJob) {
+    flash('Placing is already under way: Cancel it first');
     return;
   }
   if (move) commitMove();
@@ -2251,32 +2282,25 @@ function placeCmd(polish = false): void {
   }
   const ed = editor;
   const text = writeProject(project);
-  const worker = new Worker(new URL('./app/place-worker.ts', import.meta.url), { type: 'module' });
-  placeWorker = worker;
-  flash(polish ? 'Polishing the placement…' : 'Placing…');
+  const ui = placePanel(polish, () => cancelPlacing());
+  const job = new PlaceJob(text, opts, () => new Worker(new URL('./app/place-worker.ts', import.meta.url), { type: 'module' }), ui.show);
+  placeJob = { job, panel: ui.panel };
   const finish = () => {
-    worker.terminate();
-    placeWorker = undefined;
+    ui.panel.remove();
+    placeJob = undefined;
   };
-  worker.onmessage = (e: MessageEvent<PlaceReply>) => {
-    const r = e.data;
-    if (r.kind === 'progress') {
-      statusMsg.textContent = `${r.what}…`;
-      return;
-    }
+  job.done.then((plan) => {
     finish();
-    if (r.kind === 'error') return showError(`Placing failed: ${r.message}`);
     // The design changed meanwhile: the plan is for a board that no longer is.
     if (editor !== ed || !project || writeProject(project) !== text) return flash('The board changed while placing: nothing applied. Place again.');
-    if (!r.plan) return done(0);
-    done(ed.applyPlacement(r.plan));
-  };
-  worker.onerror = (e) => {
+    if (!plan) return done(0);
+    done(ed.applyPlacement(plan));
+  }, (e: unknown) => {
     finish();
-    showError(`Placing failed: ${e.message}`);
-  };
-  const req: PlaceRequest = { text, opts };
-  worker.postMessage(req);
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg === 'cancelled') return flash('Placing cancelled: nothing changed');
+    showError(`Placing failed: ${msg}`);
+  });
 }
 const placeBlocksCmd = () => placeCmd(false);
 
@@ -4813,6 +4837,9 @@ window.addEventListener('keydown', (e) => {
     return;
   } else if (e.key === 'Escape' && placingText) {
     stopText(true);
+    return;
+  } else if (e.key === 'Escape' && placeJob) {
+    cancelPlacing();
     return;
   } else if (e.key === 'Escape' && drafting) {
     if (drafting.points.length) endDraftShape();

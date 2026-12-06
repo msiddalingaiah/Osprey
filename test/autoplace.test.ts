@@ -7,7 +7,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Editor } from '../src/app/editor';
-import { computePlacement, DEFAULT_PLACE_PREFS } from '../src/edit/autoplace';
+import { computePlacement, DEFAULT_PLACE_PREFS, measurePlan, refinePlacement, type PlacementPlan } from '../src/edit/autoplace';
+import { DEFAULT_PLACEMENT_RULES } from '../src/model/placement';
 import { readProject, writeProject } from '../src/model/file';
 import { boardArea, footprintInfos, isGroundNet, onBoard, placementIssues, placementScore, SCORE_WEIGHTS } from '../src/model/placement';
 import { unroutedSample } from './unrouted';
@@ -80,10 +81,15 @@ describe('autoplace', () => {
     }
   });
 
-  it('works out a plan without changing the project (as in a worker)', () => {
+  it('works out a plan without changing the project (as in a worker), which applied places as Place does', { timeout: 60000 }, () => {
     const p = readProject(SAMPLE);
     const plan = computePlacement(p);
     expect(plan?.units.length).toBeGreaterThan(0);
+    expect(writeProject(p)).toBe(SAMPLE);
+    const editor = new Editor(p, () => {});
+    expect(editor.applyPlacement(plan!)).toBeGreaterThan(0);
+    expect(writeProject(p)).toBe(writeProject(placed().p));
+    editor.undo();
     expect(writeProject(p)).toBe(SAMPLE);
   });
 
@@ -93,5 +99,29 @@ describe('autoplace', () => {
     expect(writeProject(placed().p)).toBe(once);
     editor.undo();
     expect(writeProject(p)).toBe(SAMPLE);
+  });
+});
+
+describe('refining a placement that leaves connections unrouted', () => {
+  // A placement of wwvbfind2 (by an earlier Place) with the UPDI header mid-board, where its one
+  // signal can't be routed to U1.
+  const p = readProject(readFileSync(join(__dirname, 'fixtures', 'wwvbfind2-updi.osprey'), 'utf8'));
+
+  it('moves the part with fewer connections near the other end, and the board routes', () => {
+    const opts = { movesPerPart: 1000 };
+    const plan: PlacementPlan = { units: [], cost: 0 };
+    plan.routed = measurePlan(p, DEFAULT_PLACEMENT_RULES, opts, plan);
+    expect(plan.routed.left?.map((l) => l.net)).toEqual(['UPDI']);
+    const r = refinePlacement(p, DEFAULT_PLACEMENT_RULES, opts, plan);
+    expect(r.routed!.unrouted).toBe(0);
+    expect(r.routed!.drc).toBe(0);
+    const updi = r.units.find((u) => u.parts[0] === 'UPDI')!;
+    const u1 = r.units.find((u) => u.parts[0] === 'U1')!;
+    expect(Math.hypot(updi.at[0] - u1.at[0], updi.at[1] - u1.at[1])).toBeLessThan(14);
+  }, 300_000);
+
+  it('leaves a fully routed plan alone', () => {
+    const plan: PlacementPlan = { units: [], cost: 0, routed: { length: 1, vias: 0, unrouted: 0, drc: 0, viaInPad: 0, detour: 0 } };
+    expect(refinePlacement(p, DEFAULT_PLACEMENT_RULES, {}, plan)).toBe(plan);
   });
 });

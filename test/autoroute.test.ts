@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 // The basic autorouter: ground vias for SMD pads, signals on top (short bottom hops if blocked),
 // VCC poured on top and GND on the bottom; everything clear by the design rules, one undo step.
 
@@ -106,4 +108,28 @@ describe('autoroute', () => {
     new Editor(p, () => {}).autoroute({ maxBottomRun: 0 });
     for (const n of p.nets) for (const t of n.traces ?? []) expect(t.layer).toBe('copper.top');
   });
+
+  // A route that winds round parts and crosses its own net reads as an overlap at a glance: the
+  // router joins its own net's copper where it meets it, and leaves a wild detour (more than
+  // 2.5 times the connection, plus 4 mm) as an airwire instead.
+  for (const name of ['wwvbfind-placed', 'wwvbfind2-placed']) {
+    it(`routes ${name} with no trace crossing another of its own net`, () => {
+      const p = readProject(readFileSync(join(__dirname, '..', 'samples', 'osprey', `${name}.osprey`), 'utf8'));
+      new Editor(p, () => {}).autoroute();
+      const o = (a: number[], b: number[], c: number[]) => (b[0]! - a[0]!) * (c[1]! - a[1]!) - (b[1]! - a[1]!) * (c[0]! - a[0]!);
+      const crossings: string[] = [];
+      for (const n of p.nets) {
+        const ts = n.traces ?? [];
+        for (let i = 0; i < ts.length; i++) {
+          for (let j = i + 1; j < ts.length; j++) {
+            if (ts[i]!.layer !== ts[j]!.layer) continue;
+            const [a, b] = ts[i]!.line, [c, e] = ts[j]!.line;
+            const d = [o(c, e, a), o(c, e, b), o(a, b, c), o(a, b, e)];
+            if (d.every((x) => Math.abs(x) > 1e-9) && (d[0]! > 0) !== (d[1]! > 0) && (d[2]! > 0) !== (d[3]! > 0)) crossings.push(`${n.name} at ${a} ${b} / ${c} ${e}`);
+          }
+        }
+      }
+      expect(crossings).toEqual([]);
+    });
+  }
 });

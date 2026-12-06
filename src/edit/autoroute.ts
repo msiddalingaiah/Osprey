@@ -46,6 +46,9 @@ const BOTTOM = 'copper.bottom';
 const STEP = 0.127;
 /** Room between an SMD pad's via and any pad's copper, for a solder mask dam (mm, ≈ 12 mil). */
 const VIA_PAD_GAP = 0.3;
+/** A route longer than this many times its connection, plus DETOUR_ALLOWANCE mm, is a wild detour, not taken. */
+const MAX_DETOUR = 2.5;
+const DETOUR_ALLOWANCE = 4;
 /** The least gap from a signal via's copper to any SMD pad (mm): a solder mask dam between them. */
 const SIGNAL_VIA_PAD_GAP = 0.1;
 /** How far from an SMD ground pad its via may go (mm). */
@@ -184,8 +187,16 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
       if (d && bottom <= maxBottom + 1e-9) found = d;
     }
     if (!found) return false;
-    const legs: Leg[] = [];
+    let legs: Leg[] = [];
     for (const run of found.runs) for (let i = 1; i < run.pts.length; i++) legs.push({ line: [run.pts[i - 1]!, run.pts[i]!], layer: run.layer });
+    // A route on one layer that runs into its own net's copper on the way joins it there,
+    // rather than crossing it and running on (a loop of the net's own copper).
+    if (!found.vias.length && legs.length) legs = joinAtContacts(project, a.net, legs, from.at, to.at);
+    // A wild detour (a route many times the connection's length) is no route: it winds round
+    // other parts, crosses its own net and looks like an overlap at a glance. Left as an
+    // airwire, to route by hand (or for Place to find a placement that routes cleanly).
+    const direct = Math.hypot(to.at[0] - from.at[0], to.at[1] - from.at[1]);
+    if (legs.reduce((t, l) => t + Math.hypot(l.line[1][0] - l.line[0][0], l.line[1][1] - l.line[0][1]), 0) > MAX_DETOUR * direct + DETOUR_ALLOWANCE) return false;
     // Checked again as a whole: the pieces were found one at a time.
     for (const l of legs) if (!checker.clear(a.net, l.line[0], l.line[1], l.layer, width)) return false;
     for (const v of found.vias) if (checker.via(a.net, v, drill).length) return false;
@@ -271,6 +282,75 @@ function tidyViaSpot(checker: ClearanceChecker, net: string, pad: O.Pt, padBox: 
     return s;
   }
   return undefined;
+}
+
+/**
+ * Trim a route (legs on one layer, from `from` to `to`) to the stretch between its last contact
+ * with the copper already joined to `from` and its first contact after that with the copper
+ * joined to `to`: a route that meets its net's copper on the way joins it there instead of
+ * crossing it. Contact: the route's centre line inside that copper (a trace's width, a pad's
+ * box). Copper of the net joined to neither end is crossed as it is (it joins all three).
+ */
+function joinAtContacts(project: O.Project, net: string, legs: Leg[], from: O.Pt, to: O.Pt): Leg[] {
+  const layer = legs[0]!.layer;
+  const n = project.nets.find((x) => x.name === net);
+  // The net's copper on this layer: traces, and pads (boxes) and vias as points with a reach.
+  type Item = { kind: 'seg'; a: O.Pt; b: O.Pt; r: number } | { kind: 'box'; b: Rect };
+  const items: Item[] = [];
+  for (const t of n?.traces ?? []) if (t.layer === layer) items.push({ kind: 'seg', a: t.line[0], b: t.line[1], r: t.width / 2 });
+  for (const v of n?.vias ?? []) items.push({ kind: 'seg', a: v.at, b: v.at, r: (v.diameter ?? v.drill * 2) / 2 });
+  for (const f of footprintInfos(project)) for (const q of f.pads) {
+    if (q.net === net && (!f.smd || (layer === TOP) === (f.placement.side !== 'bottom'))) items.push({ kind: 'box', b: q.box });
+  }
+  if (!items.length) return legs;
+  // In a pad: its box's middle 70% each way (a round pad doesn't fill its box's corners).
+  const inside = (it: Item, p: O.Pt, grow = 0) => it.kind === 'box'
+    ? Math.abs(p[0] - (it.b.minX + it.b.maxX) / 2) <= 0.35 * (it.b.maxX - it.b.minX) + grow + 1e-6
+      && Math.abs(p[1] - (it.b.minY + it.b.maxY) / 2) <= 0.35 * (it.b.maxY - it.b.minY) + grow + 1e-6
+    : pointSegDist(p, it.a, it.b) <= it.r + grow + 1e-6;
+  // Which pieces are joined: union-find over items that touch (an end inside the other).
+  const parent = items.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  const ends = (it: Item): O.Pt[] => (it.kind === 'seg' ? [it.a, it.b] : [[(it.b.minX + it.b.maxX) / 2, (it.b.minY + it.b.maxY) / 2]]);
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const A = items[i]!, B = items[j]!;
+      const touch = ends(A).some((p) => inside(B, p)) || ends(B).some((p) => inside(A, p))
+        || (A.kind === 'box' && B.kind === 'box' && rectDistance(A.b, [(B.b.minX + B.b.maxX) / 2, (B.b.minY + B.b.maxY) / 2]) <= 1e-6);
+      if (touch) parent[find(i)] = find(j);
+    }
+  }
+  const pieceAt = (p: O.Pt) => new Set(items.map((it, i) => (inside(it, p, 0.01) ? find(i) : -1)).filter((x) => x >= 0));
+  const startPieces = pieceAt(from), endPieces = pieceAt(to);
+  if (!startPieces.size || !endPieces.size) return legs;
+  // Walk the route in small steps, noting where it is inside start or end copper.
+  const pts: O.Pt[] = [legs[0]!.line[0], ...legs.map((l) => l.line[1])];
+  const samples: { p: O.Pt; leg: number }[] = [];
+  for (let i = 0; i < legs.length; i++) {
+    const [a, b] = legs[i]!.line, len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(len / 0.05));
+    for (let j = i === 0 ? 0 : 1; j <= k; j++) samples.push({ p: [a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k], leg: i });
+  }
+  const inPieces = (p: O.Pt, pieces: Set<number>) => items.some((it, i) => pieces.has(find(i)) && inside(it, p));
+  let s0 = 0;
+  for (let k = 0; k < samples.length; k++) if (inPieces(samples[k]!.p, startPieces)) s0 = k;
+  let s1 = samples.length - 1;
+  for (let k = s0 + 1; k < samples.length; k++) if (inPieces(samples[k]!.p, endPieces)) { s1 = k; break; }
+  if (s0 === 0 && s1 === samples.length - 1) return legs;
+  // The route between those two samples, along its own corners.
+  const A = samples[s0]!, B = samples[s1]!;
+  const cut: O.Pt[] = [[r4(A.p[0]), r4(A.p[1])], ...pts.slice(A.leg + 1, B.leg + 1), [r4(B.p[0]), r4(B.p[1])]];
+  const out: Leg[] = [];
+  for (let i = 1; i < cut.length; i++) {
+    const p = cut[i - 1]!, q = cut[i]!;
+    if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-6) out.push({ line: [p, q], layer });
+  }
+  return out.length ? out : legs;
+}
+
+function pointSegDist(p: O.Pt, a: O.Pt, b: O.Pt): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy;
+  const t = L === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
 }
 
 /** Distance from a point to a box (0 inside). */

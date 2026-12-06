@@ -20,7 +20,10 @@
 // nudge, turn and swap moves; one run from the placement as it is and the rest from random
 // starts (or, polishing, all from the placement as it is with small moves). The legal results
 // are then routed (edit/autoroute.ts, on a copy) and ranked by the routed board: unrouted, DRC
-// problems and vias on SMD pads first, then trace length, vias and detours.
+// problems and vias on SMD pads first, then trace length, vias and detours. If the best leaves
+// connections unrouted, the part at one end with fewer signal connections (a connector with
+// one, say) is tried at the cheapest spots near the other end, the rest settled around it with a
+// short polish, each routed, and the best kept.
 //
 // Locked parts stay put. A layout group (a subcircuit's tuned layout, model/groups.ts) moves and
 // turns whole, its copper with it. Nets whose pads are all on parts that stay put keep their
@@ -92,7 +95,11 @@ export interface AutoplaceResult {
   routed?: RoutedMeasures;
 }
 
-export interface RoutedMeasures { length: number; vias: number; unrouted: number; drc: number; viaInPad: number; detour: number }
+export interface RoutedMeasures {
+  length: number; vias: number; unrouted: number; drc: number; viaInPad: number; detour: number;
+  /** The connections left unrouted (net, ends). */
+  left?: { net: string; from: O.Pt; to: O.Pt }[];
+}
 
 /** Where each unit goes: a part or a layout group, its reference point and quarter turns. */
 export interface PlacementPlan {
@@ -126,7 +133,7 @@ interface Unit {
   /** Geometry about the reference point for 0–3 quarter turns (absolute for a part, relative to now for a group). */
   shapes: Shape[];
 }
-interface State { x: number[]; y: number[]; r: number[] }
+export interface State { x: number[]; y: number[]; r: number[] }
 interface Decouple { cap: number; pad: string; gnd: string; ic: number; icPads: string[]; icGnd: string[] }
 
 export interface Breakdown {
@@ -515,7 +522,7 @@ class Model {
     return lacking;
   }
 
-  anneal(start: State, moves: number, rng: () => number, polish: boolean): { state: State; score: Breakdown } {
+  anneal(start: State, moves: number, rng: () => number, polish: boolean, tick?: (fraction: number) => void): { state: State; score: Breakdown } {
     const g = this.grid;
     const movable = this.units.map((u, i) => (u.fixed ? -1 : i)).filter((i) => i >= 0);
     let cur = clone(start);
@@ -526,8 +533,10 @@ class Model {
     const o = this.outline;
     const span = Math.max(o.maxX - o.minX, o.maxY - o.minY);
     const T0 = polish ? 2 : Math.max(5, curS.total * 0.05), T1 = 0.05;
+    const every = Math.max(1, Math.floor(moves / 50));
     for (let it = 0; it < moves; it++) {
       const t = it / moves;
+      if (tick && it % every === 0) tick(t);
       const T = T0 * Math.pow(T1 / T0, t);
       const reach = Math.max(g, (polish ? 2.5 : span * 0.5) * (1 - t));
       const nxt = clone(cur);
@@ -635,6 +644,78 @@ class Model {
     return s;
   }
 
+  /** The state a plan describes (units it doesn't move stay as they are). */
+  stateOf(plan: PlacementPlan): State {
+    const s = clone(this.start);
+    for (const u of plan.units) {
+      const i = this.units.findIndex((x) => x.parts[0] === u.parts[0]);
+      if (i < 0) continue;
+      s.x[i] = u.at[0];
+      s.y[i] = u.at[1];
+      s.r[i] = u.quarters;
+    }
+    return s;
+  }
+
+  /** The unit with a pad at `p` (within 0.05 mm of its centre). */
+  unitAt(s: State, p: O.Pt): number {
+    for (let i = 0; i < this.units.length; i++) {
+      if (this.pads(s, i).some((q) => Math.hypot(q.x - p[0], q.y - p[1]) < 0.05)) return i;
+    }
+    return -1;
+  }
+
+  /** How many of a unit's pads are on signal nets (not supplies). */
+  signalPads(i: number): number {
+    return this.units[i]!.shapes[0]!.pads.filter((q) => q.net && !this.supply.has(q.net)).length;
+  }
+
+  /**
+   * Where unit `i` could go near `p` (within `radius` mm, on a 1.27 mm grid, every turn it may
+   * take): the cheapest spots (overlaps count, as everywhere), at most `keep` of them, at least
+   * 2.5 mm apart.
+   */
+  spotsNear(s: State, i: number, p: O.Pt, radius: number, keep: number): { state: State; score: Breakdown }[] {
+    const out: { state: State; score: Breakdown }[] = [];
+    const G = 1.27, n = Math.ceil(radius / G);
+    for (const r of this.units[i]!.rots) {
+      for (let dy = -n; dy <= n; dy++) {
+        for (let dx = -n; dx <= n; dx++) {
+          if (Math.hypot(dx, dy) * G > radius) continue;
+          const t = clone(s);
+          t.x[i] = snap(p[0] + dx * G, this.grid);
+          t.y[i] = snap(p[1] + dy * G, this.grid);
+          t.r[i] = r;
+          out.push({ state: t, score: this.score(t, true, undefined) });
+        }
+      }
+    }
+    out.sort((a, b) => a.score.total - b.score.total);
+    const picked: typeof out = [];
+    for (const o of out) {
+      if (picked.length >= keep) break;
+      if (picked.some((q) => Math.hypot(q.state.x[i]! - o.state.x[i]!, q.state.y[i]! - o.state.y[i]!) < 2.5)) continue;
+      picked.push(o);
+    }
+    return picked.map((o) => ({ state: o.state, score: this.score(o.state) }));
+  }
+
+  /**
+   * Settle the board around unit `i` where it is: a short polishing anneal of everything else
+   * (`i` held still), then a repair if anything is still illegal.
+   */
+  settleAround(s: State, i: number, moves: number, rng: () => number): { state: State; score: Breakdown } {
+    const u = this.units[i]!, was = u.fixed;
+    u.fixed = true;
+    try {
+      let r = this.anneal(s, moves, rng, true);
+      if (r.score.overlap > 1e-6) r = this.repair(r.state, r.score);
+      return r;
+    } finally {
+      u.fixed = was;
+    }
+  }
+
   plan(s: State, cost: number): PlacementPlan {
     return {
       units: this.units.flatMap((u, i) => (u.fixed ? [] : [{
@@ -654,37 +735,135 @@ class Model {
  * Work out a placement for the board's unlocked parts (no changes to `project`). Pure work: it
  * can run in a worker, and the plan be applied after with applyPlacement.
  */
-export function computePlacement(project: O.Project, rules: PlacementRules = DEFAULT_PLACEMENT_RULES, opts: AutoplaceOptions = {}): PlacementPlan | undefined {
+/** One annealing run's result: where every unit is, and its cost. */
+export interface AnnealResult { state: State; score: Breakdown }
+
+/** The model and effort for a project and options; undefined when there is nothing to place. */
+function setUp(project: O.Project, rules: PlacementRules, opts: AutoplaceOptions) {
   if (!project.board) return undefined;
   const prefs = opts.prefs ?? DEFAULT_PLACE_PREFS;
   const model = new Model(project, rules, prefs, opts.grid ?? 0.3175);
-  const movable = model.units.filter((u) => !u.fixed).reduce((n, u) => n + u.parts.length, 0);
-  if (!movable) return undefined;
+  const movable = model.units.filter((u) => !u.fixed);
+  if (!movable.length) return undefined;
   const runs = Math.max(1, opts.runs ?? PLACE_EFFORT.runs);
-  const moves = Math.max(200, (opts.movesPerPart ?? PLACE_EFFORT.movesPerPart) * model.units.filter((u) => !u.fixed).length);
-  const rng = seeded(opts.seed ?? 1);
-  const results: { state: State; score: Breakdown }[] = [];
-  for (let k = 0; k < runs; k++) {
-    opts.progress?.(k, runs, `Placing: run ${k + 1} of ${runs}`);
-    const s0 = opts.polish || k === 0 ? model.start : model.scatter(model.start, rng);
-    let r = model.anneal(s0, moves, rng, !!opts.polish);
-    if (r.score.overlap > 1e-6) r = model.repair(r.state, r.score);
-    results.push(r);
-  }
+  const moves = Math.max(200, (opts.movesPerPart ?? PLACE_EFFORT.movesPerPart) * movable.length);
+  return { model, prefs, runs, moves };
+}
+
+/** How many annealing runs placing will make (0: nothing to place). */
+export function placementRuns(project: O.Project, rules: PlacementRules = DEFAULT_PLACEMENT_RULES, opts: AutoplaceOptions = {}): number {
+  return setUp(project, rules, opts)?.runs ?? 0;
+}
+
+/**
+ * Annealing run `k` (from 0): the first from the placement as it is, the rest from random
+ * starts (all from it when polishing), each with its own seed, so runs can go in any order or
+ * at once (in workers) and give the same results. `tick` hears the fraction done.
+ */
+export function annealRun(project: O.Project, rules: PlacementRules, opts: AutoplaceOptions, k: number, tick?: (fraction: number) => void): AnnealResult | undefined {
+  const u = setUp(project, rules, opts);
+  if (!u) return undefined;
+  const rng = seeded((opts.seed ?? 1) * 1000003 + k * 7919);
+  const s0 = opts.polish || k === 0 ? u.model.start : u.model.scatter(u.model.start, rng);
+  let r = u.model.anneal(s0, u.moves, rng, !!opts.polish, tick);
+  if (r.score.overlap > 1e-6) r = u.model.repair(r.state, r.score);
+  tick?.(1);
+  return r;
+}
+
+/** The plans worth routing: the legal results, best first (or the best one when none is legal). */
+export function candidatePlans(project: O.Project, rules: PlacementRules, opts: AutoplaceOptions, results: AnnealResult[]): PlacementPlan[] {
+  const u = setUp(project, rules, opts);
+  if (!u || !results.length) return [];
   const legal = results.filter((r) => r.score.overlap < 1e-6).sort((a, b) => a.score.total - b.score.total);
   const pool = legal.length ? legal : [...results].sort((a, b) => a.score.total - b.score.total).slice(0, 1);
-  const plans = pool.map((r) => model.plan(r.state, r.score.total));
-  if (!(opts.rank ?? (PLACE_EFFORT.rank && runs > 1)) || plans.length < 2) return plans[0];
-  // Route each on a copy, keep the best routed board.
+  return pool.map((r) => u.model.plan(r.state, r.score.total));
+}
+
+/** Whether to route the candidates to choose (more than one run, unless the options say). */
+export function rankPlans(opts: AutoplaceOptions, runs: number, candidates: number): boolean {
+  return (opts.rank ?? (PLACE_EFFORT.rank && runs > 1)) && candidates > 1;
+}
+
+/** Route a copy of the project placed by `plan` and measure the routed board. */
+export function measurePlan(project: O.Project, rules: PlacementRules, opts: AutoplaceOptions, plan: PlacementPlan): RoutedMeasures {
+  const u = setUp(project, rules, opts);
+  return routeMeasure(project, rules, plan, opts.prefs ?? DEFAULT_PLACE_PREFS, u?.model.keptNets ?? keptNetsOf(project));
+}
+
+/** The plan whose routed board is best: unrouted, DRC problems and vias on pads first, then length, vias and detours. */
+export function pickPlan(plans: PlacementPlan[], measures: RoutedMeasures[]): PlacementPlan | undefined {
   let best: PlacementPlan | undefined;
   let bestQ = Infinity;
   plans.forEach((p, k) => {
-    opts.progress?.(runs + k, runs + plans.length, `Placing: routing result ${k + 1} of ${plans.length}`);
-    const routed = routeMeasure(project, rules, p, prefs, model.keptNets);
-    const q = 1000 * (routed.unrouted + routed.drc + routed.viaInPad) + routed.length + 2 * routed.vias + 3 * routed.detour;
-    if (q < bestQ) { bestQ = q; best = { ...p, routed }; }
+    const m = measures[k]!;
+    const q = routedQuality(m);
+    if (q < bestQ) { bestQ = q; best = { ...p, routed: m }; }
   });
   return best;
+}
+
+/** How good a routed board is (lower is better): unrouted, DRC problems and vias on pads first. */
+const routedQuality = (m: RoutedMeasures) => 1000 * (m.unrouted + m.drc + m.viaInPad) + m.length + 2 * m.vias + 3 * m.detour;
+
+/**
+ * Improve a routed plan that left connections unrouted: for each one (three at most), move the
+ * part at its end with fewer signal connections (a connector with one, say) to the cheapest
+ * spots near the other end, settle the rest around it (a short polish with it held, then a
+ * repair), route each, and keep the best routed board if it is better.
+ * Good placement makes routing easy, and a part with few connections has room to move.
+ * `tick` hears the fraction done.
+ */
+export function refinePlacement(project: O.Project, rules: PlacementRules, opts: AutoplaceOptions, plan: PlacementPlan, tick?: (fraction: number) => void): PlacementPlan {
+  const u = setUp(project, rules, opts);
+  if (!u || !plan.routed?.left?.length) return plan;
+  let best = plan;
+  const tries = 6;
+  const wires = plan.routed.left.slice(0, 3);
+  wires.forEach((w, k) => {
+    const s = u.model.stateOf(best);
+    const a = u.model.unitAt(s, w.from), b = u.model.unitAt(s, w.to);
+    const movable = [a, b].filter((i) => i >= 0 && !u.model.units[i]!.fixed);
+    if (!movable.length) return;
+    // The part with fewer signal pads moves, to near the other end.
+    const i = movable.sort((x, y) => u.model.signalPads(x) - u.model.signalPads(y))[0]!;
+    const toward = i === a ? w.to : w.from;
+    const spots = u.model.spotsNear(s, i, toward, 12, tries);
+    spots.forEach((spot, j) => {
+      tick?.((k + (j + 1) / Math.max(1, spots.length)) / wires.length);
+      const rng = seeded((opts.seed ?? 1) * 1000003 + 104729 * (k * tries + j + 1));
+      const r = u.model.settleAround(spot.state, i, Math.max(200, Math.round(u.moves / 4)), rng);
+      if (r.score.overlap > 1e-6) return;
+      const p = u.model.plan(r.state, r.score.total);
+      const m = routeMeasure(project, rules, p, u.prefs, u.model.keptNets);
+      if (routedQuality(m) < routedQuality(best.routed!)) best = { ...p, routed: m };
+    });
+  });
+  tick?.(1);
+  return best;
+}
+
+/**
+ * Work out a placement for the board's unlocked parts (no changes to `project`): the annealing
+ * runs one after another, then the candidates routed to choose. The app does the same stages
+ * across workers (app/place-jobs.ts).
+ */
+export function computePlacement(project: O.Project, rules: PlacementRules = DEFAULT_PLACEMENT_RULES, opts: AutoplaceOptions = {}): PlacementPlan | undefined {
+  const runs = placementRuns(project, rules, opts);
+  if (!runs) return undefined;
+  const results: AnnealResult[] = [];
+  for (let k = 0; k < runs; k++) {
+    opts.progress?.(k, runs, `Placing: run ${k + 1} of ${runs}`);
+    results.push(annealRun(project, rules, opts, k)!);
+  }
+  const plans = candidatePlans(project, rules, opts, results);
+  if (!rankPlans(opts, runs, plans.length)) return plans[0];
+  const measures = plans.map((p, k) => {
+    opts.progress?.(runs + k, runs + plans.length, `Placing: routing result ${k + 1} of ${plans.length}`);
+    return measurePlan(project, rules, opts, p);
+  });
+  const best = pickPlan(plans, measures);
+  return best?.routed?.left?.length ? refinePlacement(project, rules, opts, best) : best;
 }
 
 /** Apply a plan: move the units (labels and group copper with them), take up stale copper, make the outline. */
@@ -759,7 +938,7 @@ function routeMeasure(project: O.Project, rules: PlacementRules, plan: Placement
   const tx = new Transaction('rank');
   const arr = new Arrange(copy, tx, { rules });
   applyPlacement(arr, plan, kept);
-  autoroute(copy, tx, { groundViasUnder: prefs.groundViasUnder });
+  const r = autoroute(copy, tx, { groundViasUnder: prefs.groundViasUnder });
   const d = drc(copy);
   let length = 0, vias = 0;
   for (const n of copy.nets) {
@@ -772,6 +951,7 @@ function routeMeasure(project: O.Project, rules: PlacementRules, plan: Placement
     unrouted: d.violations.filter((v) => v.kind === 'unrouted').length,
     drc: d.violations.filter((v) => v.kind !== 'unrouted').length,
     viaInPad: m.viaInPad, detour: r3(m.detour),
+    ...(r.left.length ? { left: r.left.map((a) => ({ net: a.net, from: a.from, to: a.to })) } : {}),
   };
 }
 
