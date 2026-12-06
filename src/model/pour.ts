@@ -364,6 +364,8 @@ export function computePours(project: O.Project, index = new ProjectIndex(projec
     if (pour.thermals !== false) {
       for (const it of items) {
         if (it.net !== net || !it.layers.has(layer)) continue;
+        // Copper drawn in a footprint is part of its pad: the pad's own thermal serves both.
+        if (it.graphic) continue;
         if (!(it.kind === 'pad' || it.kind === 'smd' || (it.kind === 'via' && rules.thermalsForVias))) continue;
         const gap = paths(...it.shapes.map((s) => grown(s, rules.thermalIsolate)));
         if (!it.center || !it.axes) {

@@ -1,0 +1,1510 @@
+{
+  "osprey": 1,
+  "project": { "name": "a2i" },
+  "library": {
+    "symbols": [
+      { "id": "madhu/ATTINY412", "description": "Atmel ATtiny412 8 pin AVR 1 series microcontroller",
+        "graphics": [
+          { "line": [[-15.24, 7.62], [-15.24, -5.08]], "width": 0.254, "layer": "symbols" },
+          { "line": [[-15.24, -5.08], [15.24, -5.08]], "width": 0.254, "layer": "symbols" },
+          { "line": [[15.24, -5.08], [15.24, 7.62]], "width": 0.254, "layer": "symbols" },
+          { "line": [[15.24, 7.62], [-15.24, 7.62]], "width": 0.254, "layer": "symbols" },
+          { "text": ">NAME", "at": [-12.7, 10.16], "size": 1.778, "layer": "names", "align": "top-left" },
+          { "text": ">VALUE", "at": [-12.7, -7.62], "size": 1.778, "layer": "values" }
+        ],
+        "pins": [
+          { "name": "VDD", "at": [-17.78, 5.08], "length": "short", "direction": "power" },
+          { "name": "PA6", "at": [-17.78, 2.54], "length": "short" },
+          { "name": "PA7", "at": [-17.78, 0], "length": "short" },
+          { "name": "PA1", "at": [-17.78, -2.54], "length": "short" },
+          { "name": "PA2", "at": [17.78, -2.54], "rot": 180, "length": "short" },
+          { "name": "PA0/!RESET!/UPDI", "at": [17.78, 0], "rot": 180, "length": "short" },
+          { "name": "PA3/EXTCLK", "at": [17.78, 2.54], "rot": 180, "length": "short" },
+          { "name": "GND", "at": [17.78, 5.08], "rot": 180, "length": "short", "direction": "power" }
+        ]
+      },
+      { "id": "madhu/BERG-2", "description": "2-pin header connector",
+        "graphics": [
+          { "line": [[-1.27, -1.27], [1.905, -1.27]], "width": 0.254, "layer": "symbols" },
+          { "line": [[1.905, 3.81], [1.905, -1.27]], "width": 0.254, "layer": "symbols" },
+          { "line": [[1.905, 3.81], [-1.27, 3.81]], "width": 0.254, "layer": "symbols" },
+          { "line": [[-1.27, -1.27], [-1.27, 3.81]], "width": 0.254, "layer": "symbols" },
+          { "circle": [0, 0], "radius": 0.635, "width": 0.254, "layer": "symbols" },
+          { "circle": [0, 2.54], "radius": 0.635, "width": 0.254, "layer": "symbols" },
+          { "text": ">NAME", "at": [3.556, 6.604], "rot": 180, "size": 1.778, "layer": "names" },
+          { "text": "1", "at": [1.27, -2.54], "rot": 90, "size": 1.27, "layer": "names" }
+        ],
+        "pins": [
+          { "name": "1", "at": [2.54, 0], "rot": 180, "length": "short", "direction": "passive", "visible": "none" },
+          { "name": "2", "at": [2.54, 2.54], "rot": 180, "length": "short", "direction": "passive", "visible": "none" }
+        ]
+      },
+      { "id": "madhu/BERG-3", "description": "3-pin header connector",
+        "graphics": [
+          { "line": [[-1.27, -3.81], [1.905, -3.81]], "width": 0.254, "layer": "symbols" },
+          { "line": [[1.905, 3.81], [1.905, -3.81]], "width": 0.254, "layer": "symbols" },
+          { "line": [[1.905, 3.81], [-1.27, 3.81]], "width": 0.254, "layer": "symbols" },
+          { "line": [[-1.27, -3.81], [-1.27, 3.81]], "width": 0.254, "layer": "symbols" },
+          { "circle": [0, 0], "radius": 0.635, "width": 0.254, "layer": "symbols" },
+          { "circle": [0, 2.54], "radius": 0.635, "width": 0.254, "layer": "symbols" },
+          { "text": ">NAME", "at": [3.556, 6.604], "rot": 180, "size": 1.778, "layer": "names" },
+          { "text": ">VALUE", "at": [5.334, -4.572], "rot": 180, "size": 1.778, "layer": "values" },
+          { "text": "1", "at": [1.27, -2.54], "rot": 90, "size": 1.27, "layer": "names" },
+          { "circle": [0, -2.54], "radius": 0.635, "width": 0.254, "layer": "symbols" }
+        ],
+        "pins": [
+          { "name": "1", "at": [2.54, -2.54], "rot": 180, "length": "short", "direction": "passive", "visible": "none" },
+          { "name": "2", "at": [2.54, 0], "rot": 180, "length": "short", "direction": "passive", "visible": "none" },
+          { "name": "3", "at": [2.54, 2.54], "rot": 180, "length": "short", "direction": "passive", "visible": "none" }
+        ]
+      },
+      { "id": "madhu/CAPACITOR-NP", "description": "Non-polarized capacitor",
+        "graphics": [
+          { "line": [[0, 2.54], [0, 2.032]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[0, 0], [0, 0.508]], "width": 0.1524, "layer": "symbols" },
+          { "text": ">NAME", "at": [1.524, 2.921], "size": 1.778, "layer": "names" },
+          { "text": ">VALUE", "at": [1.524, -2.159], "size": 1.778, "layer": "values" },
+          { "rect": [[-2.032, 0.508], [2.032, 1.016]], "layer": "symbols" },
+          { "rect": [[-2.032, 1.524], [2.032, 2.032]], "layer": "symbols" }
+        ],
+        "pins": [
+          { "name": "1", "at": [0, 5.08], "rot": 270, "length": "short", "direction": "passive", "visible": "none", "swap": 1 },
+          { "name": "2", "at": [0, -2.54], "rot": 90, "length": "short", "direction": "passive", "visible": "none", "swap": 1 }
+        ]
+      },
+      { "id": "madhu/GND",
+        "graphics": [
+          { "line": [[-1.27, 0], [1.27, 0]], "width": 0.254, "layer": "symbols" },
+          { "line": [[1.27, 0], [0, -1.27]], "width": 0.254, "layer": "symbols" },
+          { "line": [[0, -1.27], [-1.27, 0]], "width": 0.254, "layer": "symbols" },
+          { "text": ">VALUE", "at": [-1.905, -3.175], "size": 1.778, "layer": "values" }
+        ],
+        "pins": [
+          { "name": "GND", "at": [0, 2.54], "rot": 270, "length": "short", "direction": "supply", "visible": "none" }
+        ]
+      },
+      { "id": "madhu/LED", "description": "Light Emitting Diode",
+        "graphics": [
+          { "line": [[1.27, 0], [0, -2.54]], "width": 0.254, "layer": "symbols" },
+          { "line": [[0, -2.54], [-1.27, 0]], "width": 0.254, "layer": "symbols" },
+          { "line": [[1.27, -2.54], [0, -2.54]], "width": 0.254, "layer": "symbols" },
+          { "line": [[0, -2.54], [-1.27, -2.54]], "width": 0.254, "layer": "symbols" },
+          { "line": [[1.27, 0], [0, 0]], "width": 0.254, "layer": "symbols" },
+          { "line": [[0, 0], [-1.27, 0]], "width": 0.254, "layer": "symbols" },
+          { "line": [[0, 0], [0, -2.54]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[-2.032, -0.762], [-3.429, -2.159]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[-1.905, -1.905], [-3.302, -3.302]], "width": 0.1524, "layer": "symbols" },
+          { "text": ">NAME", "at": [3.556, -4.572], "rot": 90, "size": 1.778, "layer": "names" },
+          { "text": ">VALUE", "at": [5.715, -4.572], "rot": 90, "size": 1.778, "layer": "values" },
+          { "polygon": [[-3.429, -2.159], [-3.048, -1.27], [-2.54, -1.778]], "width": 0.1524, "layer": "symbols" },
+          { "polygon": [[-3.302, -3.302], [-2.921, -2.413], [-2.413, -2.921]], "width": 0.1524, "layer": "symbols" }
+        ],
+        "pins": [
+          { "name": "C", "at": [0, -5.08], "rot": 90, "length": "short", "direction": "passive", "visible": "none" },
+          { "name": "A", "at": [0, 2.54], "rot": 270, "length": "short", "direction": "passive", "visible": "none" }
+        ]
+      },
+      { "id": "madhu/MOUNTING", "graphics": [],
+        "pins": [
+          { "name": "MT", "at": [0, 0], "length": "middle" }
+        ]
+      },
+      { "id": "madhu/RESISTOR", "description": "Fixed resistor",
+        "graphics": [
+          { "line": [[-2.54, 0], [-2.159, 1.016]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[-2.159, 1.016], [-1.524, -1.016]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[-1.524, -1.016], [-0.889, 1.016]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[-0.889, 1.016], [-0.254, -1.016]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[-0.254, -1.016], [0.381, 1.016]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[0.381, 1.016], [1.016, -1.016]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[1.016, -1.016], [1.651, 1.016]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[1.651, 1.016], [2.286, -1.016]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[2.286, -1.016], [2.54, 0]], "width": 0.1524, "layer": "symbols" },
+          { "text": ">NAME", "at": [-3.81, 1.4986], "size": 1.778, "layer": "names" },
+          { "text": ">VALUE", "at": [-3.81, -3.302], "size": 1.778, "layer": "values" }
+        ],
+        "pins": [
+          { "name": "2", "at": [5.08, 0], "rot": 180, "length": "short", "direction": "passive", "visible": "none", "swap": 1 },
+          { "name": "1", "at": [-5.08, 0], "length": "short", "direction": "passive", "visible": "none", "swap": 1 }
+        ]
+      },
+      { "id": "madhu/SOLDERJUMPER",
+        "graphics": [
+          { "line": [[0.381, 0.635], [0.381, -0.635]], "width": 1.27, "layer": "symbols", "curve": -180, "cap": "flat" },
+          { "line": [[-0.381, -0.635], [-0.381, 0.635]], "width": 1.27, "layer": "symbols", "curve": -180, "cap": "flat" },
+          { "line": [[2.54, 0], [1.651, 0]], "width": 0.1524, "layer": "symbols" },
+          { "line": [[-2.54, 0], [-1.651, 0]], "width": 0.1524, "layer": "symbols" },
+          { "text": ">NAME", "at": [-2.54, 2.54], "size": 1.27, "layer": "names" },
+          { "text": ">VALUE", "at": [-2.54, -3.81], "size": 1.27, "layer": "values" }
+        ],
+        "pins": [
+          { "name": "1", "at": [-5.08, 0], "length": "short", "direction": "passive", "visible": "pad", "swap": 1 },
+          { "name": "2", "at": [5.08, 0], "rot": 180, "length": "short", "direction": "passive", "visible": "pad", "swap": 1 }
+        ]
+      },
+      { "id": "madhu/STEMMA_I2C",
+        "graphics": [
+          { "line": [[-3.81, -5.08], [3.81, -5.08]], "width": 0.4064, "layer": "symbols" },
+          { "line": [[3.81, -5.08], [3.81, 7.62]], "width": 0.4064, "layer": "symbols" },
+          { "line": [[3.81, 7.62], [-3.81, 7.62]], "width": 0.4064, "layer": "symbols" },
+          { "line": [[-3.81, 7.62], [-3.81, -5.08]], "width": 0.4064, "layer": "symbols" },
+          { "text": ">NAME", "at": [-3.81, 8.255], "size": 1.778, "layer": "names" },
+          { "text": ">VALUE", "at": [-3.81, -7.62], "size": 1.778, "layer": "values" }
+        ],
+        "pins": [
+          { "name": "GND", "at": [0, 5.08], "length": "short", "direction": "passive", "function": "dot", "visible": "pin" },
+          { "name": "SCL", "at": [0, -2.54], "length": "short", "direction": "passive", "function": "dot", "visible": "pin" },
+          { "name": "SDA", "at": [0, 0], "length": "short", "direction": "passive", "function": "dot", "visible": "pin" },
+          { "name": "V+", "at": [0, 2.54], "length": "short", "direction": "passive", "function": "dot", "visible": "pin" }
+        ]
+      },
+      { "id": "madhu/VCC",
+        "graphics": [
+          { "circle": [0, 1.27], "radius": 1.27, "width": 0.254, "layer": "symbols" },
+          { "text": ">VALUE", "at": [-1.905, 3.175], "size": 1.778, "layer": "values" }
+        ],
+        "pins": [
+          { "name": "VCC", "at": [0, -2.54], "rot": 90, "length": "short", "direction": "supply", "visible": "none" }
+        ]
+      }
+    ],
+    "footprints": [
+      { "id": "madhu/0402-RES", "description": "<b>CAPACITOR</b><p>\nchip",
+        "graphics": [
+          { "line": [[-0.245, 0.224], [0.245, 0.224]], "width": 0.1524, "layer": "fab.top" },
+          { "line": [[0.245, -0.224], [-0.245, -0.224]], "width": 0.1524, "layer": "fab.top" },
+          { "line": [[-1.473, 0.483], [1.473, 0.483]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[1.473, 0.483], [1.473, -0.483]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[1.473, -0.483], [-1.473, -0.483]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-1.473, -0.483], [-1.473, 0.483]], "width": 0.0508, "layer": "keepout.top" },
+          { "text": ">NAME", "at": [-0.889, 0.6985], "size": 0.4064, "layer": "names.top" },
+          { "text": ">VALUE", "at": [-1.0795, -1.143], "size": 0.4064, "layer": "silk.top" },
+          { "rect": [[-0.554, -0.3048], [-0.254, 0.2951]], "layer": "fab.top" },
+          { "rect": [[0.2588, -0.3048], [0.5588, 0.2951]], "layer": "fab.top" },
+          { "rect": [[-0.1999, -0.3], [0.1999, 0.3]], "layer": "glue.top" },
+          { "rect": [[-0.2032, -0.3556], [0.2032, 0.3556]], "layer": "silk.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [0.7, 0.9], "at": [-0.65, 0] },
+          { "name": "2", "smd": [0.7, 0.9], "at": [0.65, 0] }
+        ]
+      },
+      { "id": "madhu/0603-CAP", "description": "0603 SMT",
+        "graphics": [
+          { "line": [[-1.473, 0.983], [1.473, 0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[1.473, 0.983], [1.473, -0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[1.473, -0.983], [-1.473, -0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-1.473, -0.983], [-1.473, 0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-0.356, 0.432], [0.356, 0.432]], "width": 0.1016, "layer": "silk.top" },
+          { "line": [[-0.356, -0.419], [0.356, -0.419]], "width": 0.1016, "layer": "silk.top" },
+          { "text": ">NAME", "at": [-0.889, 0.762], "size": 0.4064, "layer": "names.top", "font": "vector" },
+          { "text": ">VALUE", "at": [-1.016, -1.143], "size": 0.4064, "layer": "silk.top", "font": "vector" },
+          { "rect": [[-0.2286, -0.381], [0.2286, 0.381]], "layer": "silk.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [1.1, 1], "at": [-0.85, 0] },
+          { "name": "2", "smd": [1.1, 1], "at": [0.85, 0] }
+        ]
+      },
+      { "id": "madhu/0603-RES", "description": "0603 SMT",
+        "graphics": [
+          { "line": [[-1.473, 0.983], [1.473, 0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[1.473, 0.983], [1.473, -0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[1.473, -0.983], [-1.473, -0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-1.473, -0.983], [-1.473, 0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-0.356, 0.432], [0.356, 0.432]], "width": 0.1016, "layer": "silk.top" },
+          { "line": [[-0.356, -0.419], [0.356, -0.419]], "width": 0.1016, "layer": "silk.top" },
+          { "text": ">NAME", "at": [-0.889, 0.762], "size": 0.4064, "layer": "names.top", "font": "vector" },
+          { "text": ">VALUE", "at": [-1.016, -1.143], "size": 0.4064, "layer": "silk.top", "font": "vector" },
+          { "rect": [[-0.2286, -0.381], [0.2286, 0.381]], "layer": "silk.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [1.1, 1], "at": [-0.85, 0] },
+          { "name": "2", "smd": [1.1, 1], "at": [0.85, 0] }
+        ]
+      },
+      { "id": "madhu/0805", "description": "0805 SMT",
+        "graphics": [
+          { "text": ">NAME", "at": [1.9685, -0.889], "rot": 90, "size": 0.6096, "layer": "names.top" },
+          { "text": ">VALUE", "at": [0.127, -1.016], "rot": 90, "size": 0.6096, "layer": "silk.top" },
+          { "line": [[-1.524, -0.3], [-1.524, 0.3]], "width": 0.4064, "layer": "silk.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [0.8, 1.2], "at": [-0.9, 0] },
+          { "name": "2", "smd": [0.8, 1.2], "at": [0.9, 0] }
+        ]
+      },
+      { "id": "madhu/1206", "description": "1206 SMT",
+        "graphics": [
+          { "line": [[-2.473, 0.983], [2.473, 0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[2.473, -0.983], [-2.473, -0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-2.473, -0.983], [-2.473, 0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[2.473, 0.983], [2.473, -0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-0.965, 0.787], [0.965, 0.787]], "width": 0.1016, "layer": "fab.top" },
+          { "line": [[-0.965, -0.787], [0.965, -0.787]], "width": 0.1016, "layer": "fab.top" },
+          { "text": ">NAME", "at": [3.302, -1.27], "rot": 90, "size": 0.6096, "layer": "names.top" },
+          { "text": ">VALUE", "at": [0.254, -1.524], "rot": 90, "size": 0.6096, "layer": "silk.top" },
+          { "rect": [[-1.7018, -0.8509], [-0.9517, 0.8491]], "layer": "fab.top" },
+          { "rect": [[0.9517, -0.8491], [1.7018, 0.8509]], "layer": "fab.top" },
+          { "rect": [[-0.1999, -0.4001], [0.1999, 0.4001]], "layer": "glue.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [1.6, 1.8], "at": [-1.4, 0] },
+          { "name": "2", "smd": [1.6, 1.8], "at": [1.4, 0] }
+        ]
+      },
+      { "id": "madhu/AVO2-11", "description": "Avago AVO2 LED Option 11",
+        "graphics": [
+          { "line": [[-2.473, 1.0922], [2.473, 1.0922]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[2.473, -1.0922], [-2.473, -1.0922]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-2.473, -1.0922], [-2.473, 1.0922]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[2.473, 1.0922], [2.473, -1.0922]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-1.0922, -1.0922], [-1.0922, 1.0922]], "width": 0.1016, "layer": "silk.top" },
+          { "text": ">NAME", "at": [-2.54, 1.27], "size": 0.8128, "layer": "names.top" },
+          { "text": ">VALUE", "at": [-2.54, -1.778], "size": 0.6096, "layer": "values.top" },
+          { "line": [[1.0922, -1.0922], [1.0922, 1.0922]], "width": 0.1016, "layer": "silk.top" },
+          { "line": [[1.0922, 1.0922], [-1.0922, 1.0922]], "width": 0.1016, "layer": "silk.top" },
+          { "line": [[1.0922, -1.0922], [-1.0922, -1.0922]], "width": 0.1016, "layer": "silk.top" },
+          { "circle": [0, 0], "radius": 1.016, "width": 0.127, "layer": "silk.top" },
+          { "rect": [[0, -1.0922], [1.905, 1.0922]], "layer": "silk.top" }
+        ],
+        "pads": [
+          { "name": "A", "smd": [0.889, 0.889], "at": [-1.778, 0], "roundness": 75 },
+          { "name": "K", "smd": [0.889, 0.889], "at": [1.778, 0] }
+        ]
+      },
+      { "id": "madhu/AXIAL-0.3", "description": "0.3\" pads",
+        "graphics": [
+          { "line": [[-2.54, 0.762], [2.54, 0.762]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[2.54, 0.762], [2.54, 0]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[2.54, 0], [2.54, -0.762]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[2.54, -0.762], [-2.54, -0.762]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-2.54, -0.762], [-2.54, 0]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-2.54, 0], [-2.54, 0.762]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[2.54, 0], [2.794, 0]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-2.54, 0], [-2.794, 0]], "width": 0.2032, "layer": "silk.top" },
+          { "text": ">Name", "at": [-2.54, 1.27], "size": 0.4064, "layer": "names.top", "font": "vector" },
+          { "text": ">Value", "at": [-2.032, -0.381], "size": 1.016, "layer": "silk.top", "ratio": 15 }
+        ],
+        "pads": [
+          { "name": "1", "at": [-3.81, 0], "drill": 0.8128 },
+          { "name": "2", "at": [3.81, 0], "drill": 0.8128 }
+        ]
+      },
+      { "id": "madhu/AXIAL-0.4", "description": "1/4W Resistor, 0.4\" wide",
+        "graphics": [
+          { "line": [[-3.15, -1.2], [-3.15, 1.2]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-3.15, 1.2], [3.15, 1.2]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[3.15, 1.2], [3.15, -1.2]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[3.15, -1.2], [-3.15, -1.2]], "width": 0.2032, "layer": "silk.top" },
+          { "text": ">NAME", "at": [0.762, -0.381], "size": 0.8128, "layer": "names.top", "ratio": 15 },
+          { "text": ">VALUE", "at": [-2.794, -0.381], "size": 0.8128, "layer": "names.top", "ratio": 15 }
+        ],
+        "pads": [
+          { "name": "1", "at": [-5.08, 0], "drill": 0.9, "diameter": 1.8796 },
+          { "name": "2", "at": [5.08, 0], "drill": 0.9, "diameter": 1.8796 }
+        ]
+      },
+      { "id": "madhu/AXIAL-0.5", "description": "1/2W Resistor, 0.5\" wide",
+        "graphics": [
+          { "line": [[-4.5, -1.65], [-4.5, 1.65]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-4.5, 1.65], [4.5, 1.65]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[4.5, 1.65], [4.5, -1.65]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[4.5, -1.65], [-4.5, -1.65]], "width": 0.2032, "layer": "silk.top" },
+          { "text": ">Name", "at": [-3.683, 0.381], "size": 0.8128, "layer": "names.top", "ratio": 15 },
+          { "text": ">Value", "at": [-3.81, -1.143], "size": 0.8128, "layer": "silk.top", "ratio": 15 }
+        ],
+        "pads": [
+          { "name": "1", "at": [-6.35, 0], "drill": 0.9, "diameter": 1.8796 },
+          { "name": "2", "at": [6.35, 0], "drill": 0.9, "diameter": 1.8796 }
+        ]
+      },
+      { "id": "madhu/AXIAL-0.6", "description": "1W Resistor, 0.6\" wide",
+        "graphics": [
+          { "line": [[-5.75, -2.25], [-5.75, 2.25]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-5.75, 2.25], [5.75, 2.25]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[5.75, 2.25], [5.75, -2.25]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[5.75, -2.25], [-5.75, -2.25]], "width": 0.2032, "layer": "silk.top" },
+          { "text": ">Name", "at": [-4.064, 0], "size": 0.8128, "layer": "names.top", "ratio": 15 },
+          { "text": ">Value", "at": [-4.064, -1.651], "size": 0.8128, "layer": "silk.top", "ratio": 15 }
+        ],
+        "pads": [
+          { "name": "1", "at": [-7.62, 0], "drill": 1.2, "diameter": 1.8796 },
+          { "name": "2", "at": [7.62, 0], "drill": 1.2, "diameter": 1.8796 }
+        ]
+      },
+      { "id": "madhu/AXIAL-0.8", "description": "2W Resistor, 0.8\" wide",
+        "graphics": [
+          { "line": [[-7.75, -2.5], [-7.75, 2.5]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-7.75, 2.5], [7.75, 2.5]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[7.75, 2.5], [7.75, -2.5]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[7.75, -2.5], [-7.75, -2.5]], "width": 0.2032, "layer": "silk.top" },
+          { "text": ">Name", "at": [-5.969, 0], "size": 0.8128, "layer": "names.top", "ratio": 15 },
+          { "text": ">Value", "at": [-5.969, -1.651], "size": 0.8128, "layer": "silk.top", "ratio": 15 }
+        ],
+        "pads": [
+          { "name": "1", "at": [-10.16, 0], "drill": 1.2, "diameter": 1.8796 },
+          { "name": "2", "at": [10.16, 0], "drill": 1.2, "diameter": 1.8796 }
+        ]
+      },
+      { "id": "madhu/BERG-2", "description": "<b>Two pin Berg connector</b><p>\ngrid 2.5 mm, outline 2.4 x 4.4 mm",
+        "graphics": [
+          { "line": [[-2.54, -1.27], [-2.54, 1.27]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[2.54, 1.27], [-2.54, 1.27]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[2.54, -1.27], [2.54, 1.27]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[2.54, -1.27], [-2.54, -1.27]], "width": 0.1524, "layer": "silk.top" },
+          { "text": ">NAME", "at": [-2.413, 1.397], "size": 0.8128, "layer": "names.top", "ratio": 10 }
+        ],
+        "pads": [
+          { "name": "1", "at": [-1.27, 0], "drill": 1.016, "shape": "square" },
+          { "name": "2", "at": [1.27, 0], "drill": 1.016 }
+        ]
+      },
+      { "id": "madhu/BERG-3", "description": "<b>Three pin Berg connector</b><p>\ngrid 2.5 mm, outline 2.4 x 4.4 mm",
+        "graphics": [
+          { "line": [[3.81, 1.27], [3.81, -1.27]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[3.81, -1.27], [-3.81, -1.27]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[-3.81, -1.27], [-3.81, 1.27]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[-3.81, 1.27], [3.81, 1.27]], "width": 0.1524, "layer": "silk.top" },
+          { "text": ">NAME", "at": [-3.683, 1.397], "size": 0.8128, "layer": "names.top", "ratio": 10 }
+        ],
+        "pads": [
+          { "name": "1", "at": [-2.54, 0], "drill": 1.016, "shape": "square" },
+          { "name": "2", "at": [0, 0], "drill": 1.016 },
+          { "name": "3", "at": [2.54, 0], "drill": 1.016 }
+        ]
+      },
+      { "id": "madhu/C1206", "description": "<b>CAPACITOR</b>",
+        "graphics": [
+          { "line": [[-2.473, 0.983], [2.473, 0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[2.473, -0.983], [-2.473, -0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-2.473, -0.983], [-2.473, 0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[2.473, 0.983], [2.473, -0.983]], "width": 0.0508, "layer": "keepout.top" },
+          { "line": [[-0.965, 0.787], [0.965, 0.787]], "width": 0.1016, "layer": "fab.top" },
+          { "line": [[-0.965, -0.787], [0.965, -0.787]], "width": 0.1016, "layer": "fab.top" },
+          { "text": ">NAME", "at": [-1.27, 1.27], "size": 0.6096, "layer": "names.top" },
+          { "text": ">VALUE", "at": [-1.27, -1.905], "size": 0.6096, "layer": "values.top" },
+          { "rect": [[-1.7018, -0.8509], [-0.9517, 0.8491]], "layer": "fab.top" },
+          { "rect": [[0.9517, -0.8491], [1.7018, 0.8509]], "layer": "fab.top" },
+          { "rect": [[-0.1999, -0.4001], [0.1999, 0.4001]], "layer": "glue.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [1.6, 1.8], "at": [-1.4, 0] },
+          { "name": "2", "smd": [1.6, 1.8], "at": [1.4, 0] }
+        ]
+      },
+      { "id": "madhu/CAP-0.1", "description": "0.1\" spacing",
+        "graphics": [
+          { "line": [[-1.27, -0.371975], [-1.27, 0.371975]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-1.27, 0.371975], [-0.371975, 1.27]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[-0.371975, 1.27], [2.911975, 1.27]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[2.911975, 1.27], [3.81, 0.371975]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[3.81, 0.371975], [3.81, -0.371975]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[3.81, -0.371975], [2.911975, -1.27]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[2.911975, -1.27], [-0.371975, -1.27]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-0.371975, -1.27], [-1.27, -0.371975]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "text": ">Name", "at": [0.508, 1.905], "size": 0.6096, "layer": "names.top" },
+          { "text": ">Value", "at": [0.254, -2.159], "size": 0.6096, "layer": "values.top" }
+        ],
+        "pads": [
+          { "name": "1", "at": [0, 0], "drill": 0.8128 },
+          { "name": "2", "at": [2.54, 0], "drill": 0.8128 }
+        ]
+      },
+      { "id": "madhu/CAP-0.2", "description": "0.2\" spacing",
+        "graphics": [
+          { "line": [[-3.81, 0.371975], [-3.81, -0.371975]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-3.81, -0.371975], [-2.911975, -1.27]], "width": 0.2032, "layer": "silk.top", "curve": 90 },
+          { "line": [[3.81, 0.371975], [3.81, -0.371975]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[3.81, -0.371975], [2.911975, -1.27]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[2.911975, -1.27], [-2.911975, -1.27]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-3.81, 0.371975], [-2.911975, 1.27]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[-2.911975, 1.27], [2.911975, 1.27]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[2.911975, 1.27], [3.81, 0.371975]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "text": ">NAME", "at": [-1.397, 0.254], "size": 0.8128, "layer": "names.top" },
+          { "text": ">VALUE", "at": [-1.397, -0.889], "size": 0.8128, "layer": "names.top" }
+        ],
+        "pads": [
+          { "name": "1", "at": [-2.5, 0], "drill": 0.8128 },
+          { "name": "2", "at": [2.5, 0], "drill": 0.8128 }
+        ]
+      },
+      { "id": "madhu/CAP-0.3", "description": "0.3\" spacing",
+        "graphics": [
+          { "line": [[-5.08, 0.371975], [-5.08, -0.371975]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-5.08, -0.371975], [-4.064, -1.27]], "width": 0.2032, "layer": "silk.top", "curve": 90 },
+          { "line": [[5.08, 0.371975], [5.08, -0.371975]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[5.08, -0.371975], [4.064, -1.27]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[4.064, -1.27], [-4.064, -1.27]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-5.08, 0.371975], [-4.064, 1.27]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[-4.064, 1.27], [4.064, 1.27]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[4.064, 1.27], [5.08, 0.371975]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "text": ">Name", "at": [-1.397, 0.254], "size": 0.8128, "layer": "names.top" },
+          { "text": ">Value", "at": [-1.397, -0.889], "size": 0.8128, "layer": "values.top" }
+        ],
+        "pads": [
+          { "name": "1", "at": [-3.77, 0], "drill": 0.8128 },
+          { "name": "2", "at": [3.77, 0], "drill": 0.8128 }
+        ]
+      },
+      { "id": "madhu/JST_SH4",
+        "graphics": [
+          { "line": [[-3, -2.086], [-3, 2.164]], "width": 0.1524, "layer": "fab.top" },
+          { "line": [[-3, 2.164], [3.1, 2.164]], "width": 0.1524, "layer": "fab.top" },
+          { "line": [[3.1, 2.164], [3.1, -2.086]], "width": 0.1524, "layer": "fab.top" },
+          { "line": [[3.1, -2.086], [-3, -2.086]], "width": 0.1524, "layer": "fab.top" },
+          { "line": [[-3, -0.386], [-3, 2.214]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[-3, 2.214], [-1.9, 2.214]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[1.9, 2.214], [3.1, 2.214]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[3.1, 2.214], [3.1, -0.386]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[-2.1, -2.086], [2.1, -2.086]], "width": 0.1524, "layer": "silk.top" },
+          { "text": ">NAME", "at": [-4.6, 3.614], "size": 1.016, "layer": "names.top" },
+          { "text": ">VALUE", "at": [-3.33, -4.006], "size": 1.016, "layer": "values.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [1.55, 0.6], "at": [-1.5, 2.514], "rot": 90 },
+          { "name": "2", "smd": [1.55, 0.6], "at": [-0.5, 2.514], "rot": 90 },
+          { "name": "3", "smd": [1.55, 0.6], "at": [0.5, 2.514], "rot": 90 },
+          { "name": "4", "smd": [1.55, 0.6], "at": [1.5, 2.514], "rot": 90 },
+          { "name": "MT1", "smd": [1.8, 1.2], "at": [-2.8, -1.386], "rot": 90 },
+          { "name": "MT2", "smd": [1.8, 1.2], "at": [2.8, -1.386], "rot": 90 }
+        ]
+      },
+      { "id": "madhu/LED3MM", "description": "<B>LED</B><p>\n3 mm, round",
+        "graphics": [
+          { "line": [[1.5748, -1.27], [1.5748, 1.27]], "width": 0.254, "layer": "fab.top" },
+          { "line": [[-1.524, 0], [-1.1708, 0.9756]], "width": 0.1524, "layer": "fab.top", "curve": -39.80361 },
+          { "line": [[-1.524, 0], [-1.1391, -1.0125]], "width": 0.1524, "layer": "fab.top", "curve": 41.633208 },
+          { "line": [[1.1571, 0.9918], [1.524, 0]], "width": 0.1524, "layer": "fab.top", "curve": -40.601165 },
+          { "line": [[1.1708, -0.9756], [1.524, 0]], "width": 0.1524, "layer": "fab.top", "curve": 39.80361 },
+          { "line": [[0, 1.524], [1.2401, 0.8858]], "width": 0.1524, "layer": "silk.top", "curve": -54.461337 },
+          { "line": [[-1.2192, 0.9144], [0, 1.524]], "width": 0.1524, "layer": "silk.top", "curve": -53.130102 },
+          { "line": [[0, -1.524], [1.203, -0.9356]], "width": 0.1524, "layer": "silk.top", "curve": 52.126876 },
+          { "line": [[-1.203, -0.9356], [0, -1.524]], "width": 0.1524, "layer": "silk.top", "curve": 52.126876 },
+          { "line": [[-0.635, 0], [0, 0.635]], "width": 0.1524, "layer": "fab.top", "curve": -90 },
+          { "line": [[-1.016, 0], [0, 1.016]], "width": 0.1524, "layer": "fab.top", "curve": -90 },
+          { "line": [[0, -0.635], [0.635, 0]], "width": 0.1524, "layer": "fab.top", "curve": 90 },
+          { "line": [[0, -1.016], [1.016, 0]], "width": 0.1524, "layer": "fab.top", "curve": 90 },
+          { "line": [[0, 2.032], [1.561, 1.3009]], "width": 0.254, "layer": "silk.top", "curve": -50.193108 },
+          { "line": [[-1.7929, 0.9562], [0, 2.032]], "width": 0.254, "layer": "silk.top", "curve": -61.926949 },
+          { "line": [[0, -2.032], [1.5512, -1.3126]], "width": 0.254, "layer": "silk.top", "curve": 49.763022 },
+          { "line": [[-1.7643, -1.0082], [0, -2.032]], "width": 0.254, "layer": "silk.top", "curve": 60.255215 },
+          { "line": [[-2.032, 0], [-1.7891, 0.9634]], "width": 0.254, "layer": "fab.top", "curve": -28.301701 },
+          { "line": [[-2.032, 0], [-1.7306, -1.065]], "width": 0.254, "layer": "fab.top", "curve": 31.60822 },
+          { "text": ">NAME", "at": [1.905, 0.381], "size": 0.8128, "layer": "names.top" }
+        ],
+        "pads": [
+          { "name": "A", "at": [-1.27, 0], "drill": 0.8128 },
+          { "name": "K", "at": [1.27, 0], "drill": 0.8128, "shape": "square" }
+        ]
+      },
+      { "id": "madhu/LED5MM", "description": "<B>LED</B><p>\n5 mm, round",
+        "graphics": [
+          { "line": [[2.54, -1.905], [2.54, 1.905]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[2.54, -1.905], [2.54, 1.905]], "width": 0.254, "layer": "silk.top", "curve": -286.260205 },
+          { "line": [[-1.143, 0], [0, 1.143]], "width": 0.1524, "layer": "fab.top", "curve": -90 },
+          { "line": [[0, -1.143], [1.143, 0]], "width": 0.1524, "layer": "fab.top", "curve": 90 },
+          { "line": [[-1.651, 0], [0, 1.651]], "width": 0.1524, "layer": "fab.top", "curve": -90 },
+          { "line": [[0, -1.651], [1.651, 0]], "width": 0.1524, "layer": "fab.top", "curve": 90 },
+          { "line": [[-2.159, 0], [0, 2.159]], "width": 0.1524, "layer": "fab.top", "curve": -90 },
+          { "line": [[0, -2.159], [2.159, 0]], "width": 0.1524, "layer": "fab.top", "curve": 90 },
+          { "circle": [0, 0], "radius": 2.54, "width": 0.1524, "layer": "silk.top" },
+          { "text": ">NAME", "at": [3.175, 0.5334], "size": 1.27, "layer": "names.top", "ratio": 10 }
+        ],
+        "pads": [
+          { "name": "A", "at": [-1.27, 0], "drill": 0.8128 },
+          { "name": "K", "at": [1.27, 0], "drill": 0.8128, "shape": "square" }
+        ]
+      },
+      { "id": "madhu/SOIC-8", "description": "<b>Small Outline Package</b> Fits JEDEC packages (narrow SOIC-8)",
+        "graphics": [
+          { "line": [[-2.362, -1.803], [2.362, -1.803]], "width": 0.1524, "layer": "fab.top" },
+          { "line": [[2.362, -1.803], [2.362, 1.803]], "width": 0.1524, "layer": "silk.top" },
+          { "line": [[2.362, 1.803], [-2.362, 1.803]], "width": 0.1524, "layer": "fab.top" },
+          { "line": [[-2.362, 1.803], [-2.362, -1.803]], "width": 0.1524, "layer": "silk.top" },
+          { "circle": [-1.8034, -0.9906], "radius": 0.1436, "width": 0.2032, "layer": "silk.top" },
+          { "text": ">NAME", "at": [-2.032, -0.254], "size": 0.8128, "layer": "names.top" },
+          { "rect": [[-2.0828, -2.8702], [-1.7272, -1.8542]], "layer": "fab.top" },
+          { "rect": [[-0.8128, -2.8702], [-0.4572, -1.8542]], "layer": "fab.top" },
+          { "rect": [[0.4572, -2.8702], [0.8128, -1.8542]], "layer": "fab.top" },
+          { "rect": [[1.7272, -2.8702], [2.0828, -1.8542]], "layer": "fab.top" },
+          { "rect": [[-2.0828, 1.8542], [-1.7272, 2.8702]], "layer": "fab.top" },
+          { "rect": [[-0.8128, 1.8542], [-0.4572, 2.8702]], "layer": "fab.top" },
+          { "rect": [[0.4572, 1.8542], [0.8128, 2.8702]], "layer": "fab.top" },
+          { "rect": [[1.7272, 1.8542], [2.0828, 2.8702]], "layer": "fab.top" },
+          { "text": ">VALUE", "at": [-2.794, -2.159], "rot": 90, "size": 0.8128, "layer": "names.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [0.6096, 2.2098], "at": [-1.905, -2.6162] },
+          { "name": "2", "smd": [0.6096, 2.2098], "at": [-0.635, -2.6162] },
+          { "name": "3", "smd": [0.6096, 2.2098], "at": [0.635, -2.6162] },
+          { "name": "4", "smd": [0.6096, 2.2098], "at": [1.905, -2.6162] },
+          { "name": "5", "smd": [0.6096, 2.2098], "at": [1.905, 2.6162] },
+          { "name": "6", "smd": [0.6096, 2.2098], "at": [0.635, 2.6162] },
+          { "name": "7", "smd": [0.6096, 2.2098], "at": [-0.635, 2.6162] },
+          { "name": "8", "smd": [0.6096, 2.2098], "at": [-1.905, 2.6162] }
+        ]
+      },
+      { "id": "madhu/SOLDERJUMPER_ARROW_NOPASTE",
+        "graphics": [
+          { "line": [[1.397, -1.016], [-1.397, -1.016]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[1.397, 1.016], [1.651, 0.762]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[-1.651, 0.762], [-1.397, 1.016]], "width": 0.2032, "layer": "silk.top", "curve": -90 },
+          { "line": [[-1.651, -0.762], [-1.397, -1.016]], "width": 0.2032, "layer": "silk.top", "curve": 90 },
+          { "line": [[1.397, -1.016], [1.651, -0.762]], "width": 0.2032, "layer": "silk.top", "curve": 90 },
+          { "line": [[1.651, -0.762], [1.651, 0.762]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-1.651, -0.762], [-1.651, 0.762]], "width": 0.2032, "layer": "silk.top" },
+          { "line": [[-1.397, 1.016], [1.397, 1.016]], "width": 0.2032, "layer": "silk.top" },
+          { "rect": [[-1.4605, -0.8255], [1.4605, 0.8255]], "layer": "mask.top" },
+          { "text": ">NAME", "at": [-1.778, 1.27], "size": 0.8128, "layer": "names.top", "ratio": 18 },
+          { "text": ">VALUE", "at": [-1.651, -1.651], "size": 0.4064, "layer": "values.top", "ratio": 10 },
+          { "polygon": [[-1.293, 0.6866], [-0.6715, 0.6866], [-0.0349, 0], [-0.7215, -0.6866], [-1.293, -0.6866]], "width": 0.2032, "layer": "copper.top" },
+          { "polygon": [[-0.077, 0.6866], [0.5842, 0], [-0.077, -0.6866], [1.293, -0.6866], [1.293, 0.6866]], "width": 0.2032, "layer": "copper.top" }
+        ],
+        "pads": [
+          { "name": "1", "smd": [0.762, 1.524], "at": [-1.016, 0], "roundness": 50, "mask": false, "paste": false },
+          { "name": "2", "smd": [0.762, 1.524], "at": [1.016, 0], "roundness": 50, "mask": false, "paste": false }
+        ]
+      },
+      { "id": "madhu/VERTICAL-0.1", "description": "0.1\" 2-pin vertical through hole device",
+        "graphics": [
+          { "line": [[0, 0], [2.54, 0]], "width": 0.2032, "layer": "silk.top" },
+          { "circle": [0, 0], "radius": 1.27, "width": 0.254, "layer": "silk.top" },
+          { "text": ">Name", "at": [-0.635, 1.905], "size": 0.8128, "layer": "names.top" },
+          { "text": ">Value", "at": [-0.762, -2.921], "size": 0.8128, "layer": "silk.top" }
+        ],
+        "pads": [
+          { "name": "1", "at": [0, 0], "drill": 0.9, "diameter": 1.8796 },
+          { "name": "2", "at": [2.54, 0], "drill": 0.9, "diameter": 1.8796 }
+        ]
+      }
+    ],
+    "components": [
+      { "id": "madhu/ATTINY412", "prefix": "U", "description": "AVR ATtiny412 1 series microcontroller",
+        "gates": [
+          { "name": "A", "at": [0, -2.54], "symbol": "madhu/ATTINY412" }
+        ],
+        "variants": [
+          { "name": "", "footprint": "madhu/SOIC-8", "pads": { "A.GND": ["8"], "A.PA0/!RESET!/UPDI": ["6"], "A.PA1": ["4"], "A.PA2": ["5"], "A.PA3/EXTCLK": ["7"], "A.PA6": ["2"], "A.PA7": ["3"], "A.VDD": ["1"] } }
+        ]
+      },
+      { "id": "madhu/BERG-2", "prefix": "P", "description": "Two pin Berg connector",
+        "gates": [
+          { "name": "A", "at": [0, 0], "symbol": "madhu/BERG-2" }
+        ],
+        "variants": [
+          { "name": "", "footprint": "madhu/BERG-2", "pads": { "A.1": ["1"], "A.2": ["2"] } }
+        ]
+      },
+      { "id": "madhu/BERG-3", "prefix": "P", "description": "Three pin Berg connector",
+        "gates": [
+          { "name": "A", "at": [0, 0], "symbol": "madhu/BERG-3" }
+        ],
+        "variants": [
+          { "name": "", "footprint": "madhu/BERG-3", "pads": { "A.1": ["1"], "A.2": ["2"], "A.3": ["3"] } }
+        ]
+      },
+      { "id": "madhu/CAPACITOR-NP", "prefix": "C", "userValue": true, "description": "<b>Non-polarized capacitor</b>\n0.1\", 0.2\" leaded capacitor.",
+        "gates": [
+          { "name": "A", "at": [0, 0], "symbol": "madhu/CAPACITOR-NP" }
+        ],
+        "variants": [
+          { "name": "0.1\"", "footprint": "madhu/CAP-0.1", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "0.2\"", "footprint": "madhu/CAP-0.2", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "0805", "footprint": "madhu/0805", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "1206", "footprint": "madhu/C1206", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "0603", "footprint": "madhu/0603-CAP", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "0.3\"", "footprint": "madhu/CAP-0.3", "pads": { "A.1": ["1"], "A.2": ["2"] } }
+        ]
+      },
+      { "id": "madhu/GND", "prefix": "SUPPLY", "description": "<b>Supply symbol</b> (from Eagle supply2)",
+        "gates": [
+          { "name": "GND", "at": [0, 0], "symbol": "madhu/GND" }
+        ],
+        "variants": [
+          { "name": "", "pads": {} }
+        ]
+      },
+      { "id": "madhu/LED", "prefix": "D", "description": "LED",
+        "gates": [
+          { "name": "A", "at": [0, 0], "symbol": "madhu/LED" }
+        ],
+        "variants": [
+          { "name": "3MM", "footprint": "madhu/LED3MM", "pads": { "A.A": ["A"], "A.C": ["K"] }, "technologies": { "": { "LCSC": "C84256" } } },
+          { "name": "0805", "footprint": "madhu/0805", "pads": { "A.A": ["2"], "A.C": ["1"] }, "technologies": { "": { "LCSC": "C84256" } } },
+          { "name": "5MM", "footprint": "madhu/LED5MM", "pads": { "A.A": ["A"], "A.C": ["K"] } },
+          { "name": "AV11", "footprint": "madhu/AVO2-11", "pads": { "A.A": ["A"], "A.C": ["K"] } }
+        ]
+      },
+      { "id": "madhu/RESISTOR", "prefix": "R", "userValue": true, "description": "<b>Resistor</b>\nBasic schematic elements and footprints for 0603, 1206, and PTH resistors.",
+        "gates": [
+          { "name": "A", "at": [0, 0], "symbol": "madhu/RESISTOR" }
+        ],
+        "variants": [
+          { "name": "1206", "footprint": "madhu/1206", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "AXIAL-0.3", "footprint": "madhu/AXIAL-0.3", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "VERTICAL-0.1", "footprint": "madhu/VERTICAL-0.1", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "0805-RES", "footprint": "madhu/0805", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "0603-RES", "footprint": "madhu/0603-RES", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "0402-RES", "footprint": "madhu/0402-RES", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "PTH-1/4W", "footprint": "madhu/AXIAL-0.4", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "PTH-1/2W", "footprint": "madhu/AXIAL-0.5", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "PTH-1W", "footprint": "madhu/AXIAL-0.6", "pads": { "A.1": ["1"], "A.2": ["2"] } },
+          { "name": "PTH-2W", "footprint": "madhu/AXIAL-0.8", "pads": { "A.1": ["1"], "A.2": ["2"] } }
+        ]
+      },
+      { "id": "madhu/SOLDERJUMPER", "prefix": "J", "userValue": true, "description": "<p><b>SMD Solder JUMPER</b></p>\n<p>Solder the two pads together to create a connection, or remove the solder to break it.</p>\n<b>REFLOW</b> - Use this footprint for solder paste and reflow ovens.<br/>\n<b>WAVE</b> - Use this footprint for hand-soldering (larger pads).\n<p><b>CLOSED</b> - Has a trace between the two pads to ensure it is closed by default.  The trace needs to be cut to disable the jumper, and can be closed again by creating a solder bridge between the two pads.</p>",
+        "gates": [
+          { "name": "A", "at": [0, 0], "symbol": "madhu/SOLDERJUMPER" }
+        ],
+        "variants": [
+          { "name": "", "footprint": "madhu/SOLDERJUMPER_ARROW_NOPASTE", "pads": { "A.1": ["1"], "A.2": ["2"] }, "technologies": { "": { "BOM": { "value": "EXCLUDE", "constant": false } } } }
+        ]
+      },
+      { "id": "madhu/STEMMA_I2C", "prefix": "P", "description": "JST SH 4 Pin (1.0mm pitch)",
+        "gates": [
+          { "name": "A", "at": [0, 0], "symbol": "madhu/STEMMA_I2C" },
+          { "name": "G$2", "at": [-15.24, 5.08], "symbol": "madhu/MOUNTING" },
+          { "name": "G$3", "at": [-15.24, 0], "symbol": "madhu/MOUNTING" }
+        ],
+        "variants": [
+          { "name": "_QT", "footprint": "madhu/JST_SH4", "pads": { "A.GND": ["1"], "A.SCL": ["4"], "A.SDA": ["3"], "A.V+": ["2"], "G$2.MT": ["MT1"], "G$3.MT": ["MT2"] } }
+        ]
+      },
+      { "id": "madhu/VCC", "prefix": "SUPPLY", "description": "<b>Supply symbol</b> (from Eagle supply2)",
+        "gates": [
+          { "name": "G$1", "at": [0, 0], "symbol": "madhu/VCC" }
+        ],
+        "variants": [
+          { "name": "", "pads": {} }
+        ]
+      }
+    ]
+  },
+  "parts": [
+    { "name": "U1", "component": "madhu/ATTINY412", "variant": "", "attributes": { "BLOCK": "MCU" } },
+    { "name": "C3", "component": "madhu/CAPACITOR-NP", "variant": "0805", "value": "100n", "attributes": { "BLOCK": "MCU" } },
+    { "name": "UPDI", "component": "madhu/BERG-3", "variant": "", "attributes": { "BLOCK": "MCU/UPDI" } },
+    { "name": "R4", "component": "madhu/RESISTOR", "variant": "0805-RES", "value": "1k", "attributes": { "BLOCK": "MCU/LED" } },
+    { "name": "D1", "component": "madhu/LED", "variant": "0805", "attributes": { "BLOCK": "MCU/LED" } },
+    { "name": "AUX", "component": "madhu/BERG-2", "variant": "", "attributes": { "BLOCK": "MCU/AUX" } },
+    { "name": "AIN", "component": "madhu/BERG-2", "variant": "", "attributes": { "BLOCK": "Input" } },
+    { "name": "C1", "component": "madhu/CAPACITOR-NP", "variant": "0805", "value": "1u", "attributes": { "BLOCK": "Input" } },
+    { "name": "R1", "component": "madhu/RESISTOR", "variant": "0805-RES", "value": "100k", "attributes": { "BLOCK": "Input" } },
+    { "name": "R2", "component": "madhu/RESISTOR", "variant": "0805-RES", "value": "100k", "attributes": { "BLOCK": "Input" } },
+    { "name": "R3", "component": "madhu/RESISTOR", "variant": "0805-RES", "value": "1k", "attributes": { "BLOCK": "Input" } },
+    { "name": "C2", "component": "madhu/CAPACITOR-NP", "variant": "0805", "value": "10n", "attributes": { "BLOCK": "Input" } },
+    { "name": "R5", "component": "madhu/RESISTOR", "variant": "0805-RES", "value": "4.7k", "attributes": { "BLOCK": "I2C" } },
+    { "name": "R6", "component": "madhu/RESISTOR", "variant": "0805-RES", "value": "4.7k", "attributes": { "BLOCK": "I2C" } },
+    { "name": "SJ1", "component": "madhu/SOLDERJUMPER", "variant": "", "attributes": { "BLOCK": "I2C" } },
+    { "name": "J1", "component": "madhu/STEMMA_I2C", "variant": "_QT", "attributes": { "BLOCK": "Bus" } },
+    { "name": "J2", "component": "madhu/STEMMA_I2C", "variant": "_QT", "attributes": { "BLOCK": "Bus" } },
+    { "name": "SUPPLY1", "component": "madhu/VCC", "variant": "" },
+    { "name": "SUPPLY2", "component": "madhu/VCC", "variant": "" },
+    { "name": "SUPPLY3", "component": "madhu/VCC", "variant": "" },
+    { "name": "SUPPLY6", "component": "madhu/VCC", "variant": "" },
+    { "name": "SUPPLY7", "component": "madhu/VCC", "variant": "" },
+    { "name": "SUPPLY8", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY9", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY10", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY11", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY12", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY14", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY17", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY19", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY20", "component": "madhu/GND", "variant": "" },
+    { "name": "SUPPLY21", "component": "madhu/GND", "variant": "" }
+  ],
+  "nets": [
+    { "name": "VCC",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "U1", "gate": "A", "pin": "VDD" },
+            { "part": "SUPPLY1", "gate": "G$1", "pin": "VCC" }
+          ],
+          "wires": [
+            { "line": [[7.62, 243.84], [15.24, 243.84]], "width": 0.1524 },
+            { "line": [[7.62, 243.84], [7.62, 246.38]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "C3", "gate": "A", "pin": "1" },
+            { "part": "SUPPLY2", "gate": "G$1", "pin": "VCC" }
+          ],
+          "wires": [
+            { "line": [[30.48, 274.32], [30.48, 276.86]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "R1", "gate": "A", "pin": "1" },
+            { "part": "SUPPLY3", "gate": "G$1", "pin": "VCC" }
+          ],
+          "wires": [
+            { "line": [[38.1, 208.28], [38.1, 210.82]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "SJ1", "gate": "A", "pin": "2" },
+            { "part": "SUPPLY6", "gate": "G$1", "pin": "VCC" }
+          ],
+          "wires": [
+            { "line": [[30.48, 78.74], [30.48, 83.82]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "UPDI", "gate": "A", "pin": "3" },
+            { "part": "SUPPLY7", "gate": "G$1", "pin": "VCC" }
+          ],
+          "wires": [
+            { "line": [[55.88, 43.18], [60.96, 43.18]], "width": 0.1524 },
+            { "line": [[60.96, 43.18], [60.96, 45.72]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J1", "gate": "A", "pin": "V+" }
+          ],
+          "labels": [
+            { "at": [33.02, 139.7], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[33.02, 139.7], [35.56, 139.7]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J2", "gate": "A", "pin": "V+" }
+          ],
+          "labels": [
+            { "at": [33.02, 116.84], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[33.02, 116.84], [35.56, 116.84]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "pours": [
+        { "polygon": [[0, 0], [40.64, 0], [40.64, 20.32], [0, 20.32]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "GND",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "U1", "gate": "A", "pin": "GND" },
+            { "part": "SUPPLY8", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[50.8, 243.84], [53.34, 243.84]], "width": 0.1524 },
+            { "line": [[53.34, 241.3], [53.34, 243.84]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "C3", "gate": "A", "pin": "2" },
+            { "part": "SUPPLY9", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[30.48, 264.16], [30.48, 266.7]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "AIN", "gate": "A", "pin": "1" },
+            { "part": "SUPPLY10", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[20.32, 187.96], [22.86, 187.96]], "width": 0.1524 },
+            { "line": [[22.86, 185.42], [22.86, 187.96]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "R2", "gate": "A", "pin": "2" },
+            { "part": "SUPPLY11", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[38.1, 172.72], [38.1, 175.26]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "C2", "gate": "A", "pin": "2" },
+            { "part": "SUPPLY12", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[60.96, 180.34], [60.96, 182.88]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J1", "gate": "G$2", "pin": "MT" },
+            { "part": "SUPPLY14", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[45.72, 147.32], [53.34, 147.32]], "width": 0.1524 },
+            { "line": [[45.72, 144.78], [45.72, 147.32]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1", "junctions": [[50.8, 132.08]],
+          "pins": [
+            { "part": "J2", "gate": "G$2", "pin": "MT" },
+            { "part": "SUPPLY17", "gate": "GND", "pin": "GND" },
+            { "part": "J2", "gate": "G$3", "pin": "MT" }
+          ],
+          "labels": [
+            { "at": [52.07, 132.08], "size": 1.778, "layer": "names", "align": "bottom-center" }
+          ],
+          "wires": [
+            { "line": [[50.8, 137.16], [53.34, 137.16]], "width": 0.1524 },
+            { "line": [[50.8, 132.08], [53.34, 132.08]], "width": 0.1524 },
+            { "line": [[50.8, 132.08], [50.8, 137.16]], "width": 0.1524 },
+            { "line": [[50.8, 129.54], [50.8, 132.08]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "D1", "gate": "A", "pin": "C" },
+            { "part": "SUPPLY19", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[30.48, 27.94], [30.48, 30.48]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "UPDI", "gate": "A", "pin": "2" },
+            { "part": "SUPPLY20", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[55.88, 40.64], [60.96, 40.64]], "width": 0.1524 },
+            { "line": [[60.96, 38.1], [60.96, 40.64]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "AUX", "gate": "A", "pin": "1" },
+            { "part": "SUPPLY21", "gate": "GND", "pin": "GND" }
+          ],
+          "wires": [
+            { "line": [[53.34, 12.7], [55.88, 12.7]], "width": 0.1524 },
+            { "line": [[55.88, 10.16], [55.88, 12.7]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J1", "gate": "A", "pin": "GND" }
+          ],
+          "labels": [
+            { "at": [33.02, 142.24], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[33.02, 142.24], [35.56, 142.24]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J1", "gate": "G$3", "pin": "MT" }
+          ],
+          "labels": [
+            { "at": [50.8, 142.24], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[50.8, 142.24], [53.34, 142.24]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J2", "gate": "A", "pin": "GND" }
+          ],
+          "labels": [
+            { "at": [33.02, 119.38], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[33.02, 119.38], [35.56, 119.38]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[29.9262, 13.015], [31.6331, 13.015]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[27.89, 14.61], [28.892, 14.61]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[22.17, 12.7], [22.17, 13.902]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[12.38, 6.4], [12.38, 5.398]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[21.22, 8.57], [22.222, 8.57]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[5.204, 11.66], [6.581, 11.66]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[1.304, 12.96], [1.304, 14.162]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[1.304, 7.36], [1.304, 6.158]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[35.436, 8.66], [34.059, 8.66]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[39.336, 7.36], [39.336, 6.158]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[39.336, 12.96], [39.336, 14.162]], "width": 0.254, "layer": "copper.top" }
+      ],
+      "vias": [
+        { "at": [31.6331, 13.015], "drill": 0.35 },
+        { "at": [28.892, 14.61], "drill": 0.35 },
+        { "at": [22.17, 13.902], "drill": 0.35 },
+        { "at": [12.38, 5.398], "drill": 0.35 },
+        { "at": [22.222, 8.57], "drill": 0.35 },
+        { "at": [6.581, 11.66], "drill": 0.35 },
+        { "at": [1.304, 14.162], "drill": 0.35 },
+        { "at": [1.304, 6.158], "drill": 0.35 },
+        { "at": [34.059, 8.66], "drill": 0.35 },
+        { "at": [39.336, 6.158], "drill": 0.35 },
+        { "at": [39.336, 14.162], "drill": 0.35 }
+      ],
+      "pours": [
+        { "polygon": [[0, 0], [40.64, 0], [40.64, 20.32], [0, 20.32]], "width": 0.254, "layer": "copper.bottom" }
+      ]
+    },
+    { "name": "UPDI",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "U1", "gate": "A", "pin": "PA0/!RESET!/UPDI" }
+          ],
+          "labels": [
+            { "at": [53.34, 238.76], "size": 1.778, "layer": "names" }
+          ],
+          "wires": [
+            { "line": [[50.8, 238.76], [53.34, 238.76]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "UPDI", "gate": "A", "pin": "1" }
+          ],
+          "labels": [
+            { "at": [58.42, 35.56], "rot": 90, "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[55.88, 38.1], [58.42, 38.1]], "width": 0.1524 },
+            { "line": [[58.42, 35.56], [58.42, 38.1]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[27.432, 18.034], [27.051, 17.653]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[27.051, 17.653], [27.051, 12.573]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[27.051, 12.573], [29.1752, 10.4488]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "LED",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "U1", "gate": "A", "pin": "PA6" }
+          ],
+          "labels": [
+            { "at": [12.7, 238.76], "rot": 90, "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[12.7, 241.3], [15.24, 241.3]], "width": 0.1524 },
+            { "line": [[12.7, 238.76], [12.7, 241.3]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "R4", "gate": "A", "pin": "1" }
+          ],
+          "labels": [
+            { "at": [12.7, 43.18], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[12.7, 43.18], [15.24, 43.18]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[22.4282, 11.3792], [22.733, 11.684]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[22.733, 11.684], [23.9542, 11.684]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "N$1",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "D1", "gate": "A", "pin": "A" },
+            { "part": "R4", "gate": "A", "pin": "2" }
+          ],
+          "wires": [
+            { "line": [[30.48, 38.1], [30.48, 43.18]], "width": 0.1524 },
+            { "line": [[25.4, 43.18], [30.48, 43.18]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[20.37, 11.5075], [20.37, 12.3025]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "AUX",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "U1", "gate": "A", "pin": "PA3/EXTCLK" }
+          ],
+          "labels": [
+            { "at": [53.34, 241.3], "size": 1.778, "layer": "names" }
+          ],
+          "wires": [
+            { "line": [[50.8, 241.3], [53.34, 241.3]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "AUX", "gate": "A", "pin": "2" }
+          ],
+          "labels": [
+            { "at": [55.88, 15.24], "size": 1.778, "layer": "names" }
+          ],
+          "wires": [
+            { "line": [[53.34, 15.24], [55.88, 15.24]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[30.6603, 11.811], [31.496, 11.811]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[31.496, 11.811], [32.385, 12.7]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[32.385, 12.7], [32.385, 17.018]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[32.385, 17.018], [31.5031, 17.8999]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "ASIG_IN",
+      "segments": [
+        { "sheet": "1", "junctions": [[22.86, 190.5]],
+          "pins": [
+            { "part": "C1", "gate": "A", "pin": "1" },
+            { "part": "AIN", "gate": "A", "pin": "2" }
+          ],
+          "labels": [
+            { "at": [22.86, 193.04], "rot": 90, "size": 1.778, "layer": "names" }
+          ],
+          "wires": [
+            { "line": [[22.86, 190.5], [25.4, 190.5]], "width": 0.1524 },
+            { "line": [[22.86, 190.5], [22.86, 193.04]], "width": 0.1524 },
+            { "line": [[20.32, 190.5], [22.86, 190.5]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J1", "gate": "A", "pin": "SCL" }
+          ],
+          "labels": [
+            { "at": [33.02, 134.62], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[33.02, 134.62], [35.56, 134.62]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[8.255, 4.9671], [8.255, 6.8933]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[5.7273, 8.636], [6.858, 8.636]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[6.858, 8.636], [8.0455, 7.4486]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "BIAS",
+      "segments": [
+        { "sheet": "1", "junctions": [[38.1, 195.58], [38.1, 190.5]],
+          "pins": [
+            { "part": "R1", "gate": "A", "pin": "2" },
+            { "part": "C1", "gate": "A", "pin": "2" },
+            { "part": "R2", "gate": "A", "pin": "1" },
+            { "part": "R3", "gate": "A", "pin": "1" }
+          ],
+          "wires": [
+            { "line": [[38.1, 195.58], [43.18, 195.58]], "width": 0.1524 },
+            { "line": [[38.1, 195.58], [38.1, 198.12]], "width": 0.1524 },
+            { "line": [[38.1, 190.5], [38.1, 195.58]], "width": 0.1524 },
+            { "line": [[33.02, 190.5], [38.1, 190.5]], "width": 0.1524 },
+            { "line": [[38.1, 185.42], [38.1, 190.5]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[12.7775, 8.2], [13.5725, 8.2]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[14.3193, 8.4773], [14.351, 8.509]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[14.351, 8.509], [15.6784, 8.509]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[10.3554, 7.366], [11.43, 7.366]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[11.43, 7.366], [12.0113, 7.9473]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "ADC",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "U1", "gate": "A", "pin": "PA7" }
+          ],
+          "labels": [
+            { "at": [12.7, 238.76], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[12.7, 238.76], [15.24, 238.76]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1", "junctions": [[60.96, 193.04]],
+          "pins": [
+            { "part": "C2", "gate": "A", "pin": "1" },
+            { "part": "R3", "gate": "A", "pin": "2" }
+          ],
+          "labels": [
+            { "at": [63.5, 193.04], "size": 1.778, "layer": "names" }
+          ],
+          "wires": [
+            { "line": [[60.96, 190.5], [60.96, 193.04]], "width": 0.1524 },
+            { "line": [[60.96, 193.04], [63.5, 193.04]], "width": 0.1524 },
+            { "line": [[60.96, 193.04], [60.96, 195.58]], "width": 0.1524 },
+            { "line": [[53.34, 195.58], [60.96, 195.58]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[17.9785, 8.57], [19.1715, 8.57]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[19.6779, 8.8829], [20.701, 9.906]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[20.701, 9.906], [24.13, 9.906]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[24.13, 9.906], [24.5025, 10.2785]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "SDA",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "U1", "gate": "A", "pin": "PA1" }
+          ],
+          "labels": [
+            { "at": [12.7, 236.22], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[12.7, 236.22], [15.24, 236.22]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J2", "gate": "A", "pin": "SDA" }
+          ],
+          "labels": [
+            { "at": [33.02, 114.3], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[33.02, 114.3], [35.56, 114.3]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "R5", "gate": "A", "pin": "1" }
+          ],
+          "labels": [
+            { "at": [12.7, 66.04], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[12.7, 66.04], [15.24, 66.04]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[24.9061, 9.0029], [26.67, 7.239]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[26.67, 7.239], [29.7511, 7.239]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[30.3661, 7.5061], [31.242, 8.382]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[31.242, 8.382], [32.893, 8.382]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[32.893, 8.382], [33.147, 8.636]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[33.147, 8.636], [33.147, 9.017]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[33.147, 9.017], [34.798, 10.668]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[34.798, 10.668], [34.9365, 10.668]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "SCL",
+      "segments": [
+        { "sheet": "1",
+          "pins": [
+            { "part": "U1", "gate": "A", "pin": "PA2" }
+          ],
+          "labels": [
+            { "at": [53.34, 236.22], "size": 1.778, "layer": "names" }
+          ],
+          "wires": [
+            { "line": [[50.8, 236.22], [53.34, 236.22]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "J2", "gate": "A", "pin": "SCL" }
+          ],
+          "labels": [
+            { "at": [33.02, 111.76], "size": 1.778, "layer": "names", "align": "bottom-right" }
+          ],
+          "wires": [
+            { "line": [[33.02, 111.76], [35.56, 111.76]], "width": 0.1524 }
+          ]
+        },
+        { "sheet": "1",
+          "pins": [
+            { "part": "R6", "gate": "A", "pin": "1" }
+          ],
+          "labels": [
+            { "at": [48.26, 66.04], "size": 1.778, "layer": "names" }
+          ],
+          "wires": [
+            { "line": [[45.72, 66.04], [48.26, 66.04]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[30.6659, 9.144], [31.6571, 9.144]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[32.2709, 9.4109], [34.544, 11.684]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[34.544, 11.684], [34.925, 11.684]], "width": 0.254, "layer": "copper.top" }
+      ]
+    },
+    { "name": "PULLUP",
+      "segments": [
+        { "sheet": "1", "junctions": [[30.48, 66.04]],
+          "pins": [
+            { "part": "SJ1", "gate": "A", "pin": "1" },
+            { "part": "R5", "gate": "A", "pin": "2" },
+            { "part": "R6", "gate": "A", "pin": "2" }
+          ],
+          "wires": [
+            { "line": [[30.48, 66.04], [35.56, 66.04]], "width": 0.1524 },
+            { "line": [[30.48, 66.04], [30.48, 68.58]], "width": 0.1524 },
+            { "line": [[25.4, 66.04], [30.48, 66.04]], "width": 0.1524 }
+          ]
+        }
+      ],
+      "traces": [
+        { "line": [[30.4378, 5.7278], [31.7922, 7.0822]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[29.381, 2.203], [30.099, 2.921]], "width": 0.254, "layer": "copper.top" },
+        { "line": [[30.099, 2.921], [30.099, 5.1863]], "width": 0.254, "layer": "copper.top" }
+      ]
+    }
+  ],
+  "schematic": { "grid": { "step": 2.54, "fine": 0.254, "unit": "inch" },
+    "sheets": [
+      { "id": "1", "drawing": [],
+        "gates": [
+          { "part": "U1", "gate": "A", "at": [33.02, 238.76] },
+          { "part": "C3", "gate": "A", "at": [30.48, 269.24] },
+          { "part": "AIN", "gate": "A", "at": [17.78, 187.96] },
+          { "part": "C1", "gate": "A", "at": [30.48, 190.5], "rot": 90 },
+          { "part": "R1", "gate": "A", "at": [38.1, 203.2], "rot": 270 },
+          { "part": "R2", "gate": "A", "at": [38.1, 180.34], "rot": 270 },
+          { "part": "R3", "gate": "A", "at": [48.26, 195.58] },
+          { "part": "C2", "gate": "A", "at": [60.96, 185.42] },
+          { "part": "J1", "gate": "A", "at": [35.56, 137.16] },
+          { "part": "J1", "gate": "G$2", "at": [53.34, 147.32] },
+          { "part": "J1", "gate": "G$3", "at": [53.34, 142.24] },
+          { "part": "J2", "gate": "A", "at": [35.56, 114.3] },
+          { "part": "J2", "gate": "G$2", "at": [53.34, 137.16] },
+          { "part": "J2", "gate": "G$3", "at": [53.34, 132.08] },
+          { "part": "R5", "gate": "A", "at": [20.32, 66.04] },
+          { "part": "R6", "gate": "A", "at": [40.64, 66.04], "rot": 180 },
+          { "part": "SJ1", "gate": "A", "at": [30.48, 73.66], "rot": 90 },
+          { "part": "R4", "gate": "A", "at": [20.32, 43.18] },
+          { "part": "D1", "gate": "A", "at": [30.48, 35.56] },
+          { "part": "UPDI", "gate": "A", "at": [53.34, 40.64] },
+          { "part": "AUX", "gate": "A", "at": [50.8, 12.7] },
+          { "part": "SUPPLY1", "gate": "G$1", "at": [7.62, 248.92] },
+          { "part": "SUPPLY2", "gate": "G$1", "at": [30.48, 279.4] },
+          { "part": "SUPPLY3", "gate": "G$1", "at": [38.1, 213.36] },
+          { "part": "SUPPLY6", "gate": "G$1", "at": [30.48, 86.36] },
+          { "part": "SUPPLY7", "gate": "G$1", "at": [60.96, 48.26] },
+          { "part": "SUPPLY8", "gate": "GND", "at": [53.34, 238.76] },
+          { "part": "SUPPLY9", "gate": "GND", "at": [30.48, 261.62] },
+          { "part": "SUPPLY10", "gate": "GND", "at": [22.86, 182.88] },
+          { "part": "SUPPLY11", "gate": "GND", "at": [38.1, 170.18] },
+          { "part": "SUPPLY12", "gate": "GND", "at": [60.96, 177.8] },
+          { "part": "SUPPLY14", "gate": "GND", "at": [45.72, 142.24] },
+          { "part": "SUPPLY17", "gate": "GND", "at": [50.8, 127] },
+          { "part": "SUPPLY19", "gate": "GND", "at": [30.48, 25.4] },
+          { "part": "SUPPLY20", "gate": "GND", "at": [60.96, 35.56] },
+          { "part": "SUPPLY21", "gate": "GND", "at": [55.88, 7.62] }
+        ]
+      }
+    ]
+  },
+  "board": { "layers": ["copper.top", "copper.bottom"], "grid": { "step": 0.635, "fine": 0.127, "unit": "mm" },
+    "footprints": [
+      { "part": "U1", "at": [27.31, 11.11], "rot": 270, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [27.056, 13.142], "rot": 270, "size": 0.8128, "layer": "names.top" },
+          { "attr": "VALUE", "at": [26.6327, 8.1022], "size": 0.8128, "layer": "names.top", "align": "center" }
+        ]
+      },
+      { "part": "C3", "at": [26.99, 14.61], "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [27.1434, 15.7518], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [24.3435, 14.6088], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "UPDI", "at": [25.4, 18.42], "rot": 180, "locked": true, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [25.4244, 16.5042], "size": 0.8128, "layer": "names.top", "ratio": 10, "align": "center" }
+        ]
+      },
+      { "part": "R4", "at": [21.27, 11.11], "rot": 180, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [19.2979, 11.1088], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [21.5439, 9.9658], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "D1", "at": [21.27, 12.7], "rot": 180, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [19.3126, 12.6988], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [18.9371, 13.8418], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "AUX", "at": [31.12, 17.15], "rot": 90, "locked": true, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [33.5479, 17.1392], "size": 0.8128, "layer": "names.top", "ratio": 10, "align": "center" }
+        ]
+      },
+      { "part": "AIN", "at": [8.26, 3.18], "rot": 90, "locked": true, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [5.9745, 3.1692], "size": 0.8128, "layer": "names.top", "ratio": 10, "align": "center" }
+        ]
+      },
+      { "part": "C1", "at": [9.21, 7.3], "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [8.9824, 8.4418], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [6.914, 7.2988], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "R1", "at": [13.97, 7.3], "rot": 90, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [13.9679, 5.1556], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [14.0851, 7.3146], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "R2", "at": [12.38, 7.3], "rot": 270, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [12.3779, 9.5198], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [10.9711, 9.1388], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "R3", "at": [16.83, 8.57], "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [16.5897, 9.7118], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [16.6767, 7.4258], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "C2", "at": [20.32, 8.57], "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [20.0924, 7.4258], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [20.1349, 9.7118], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "R5", "at": [30.16, 6.35], "rot": 270, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [30.1579, 4.5058], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [28.6419, 6.5378], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "R6", "at": [32.07, 8.26], "rot": 270, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [32.0679, 10.4798], "size": 0.6096, "layer": "names.top", "align": "center" },
+          { "attr": "VALUE", "at": [32.0759, 6.4158], "size": 0.6096, "layer": "silk.top", "align": "center" }
+        ]
+      },
+      { "part": "SJ1", "at": [30.16, 1.91] },
+      { "part": "J1", "at": [2.69, 10.16], "rot": 270, "locked": true, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [6.304, 14.76], "rot": 270, "size": 1.016, "layer": "names.top" },
+          { "attr": "VALUE", "at": [5.1296, 15.476], "size": 1.016, "layer": "values.top", "align": "center" }
+        ]
+      },
+      { "part": "J2", "at": [37.95, 10.16], "rot": 90, "locked": true, "smashed": true,
+        "labels": [
+          { "attr": "NAME", "at": [34.336, 5.56], "rot": 90, "size": 1.016, "layer": "names.top" },
+          { "attr": "VALUE", "at": [35.5766, 4.808], "size": 1.016, "layer": "values.top", "align": "center" }
+        ]
+      }
+    ],
+    "drawing": [
+      { "line": [[0, 0], [40.64, 0]], "width": 0, "layer": "outline" },
+      { "line": [[40.64, 0], [40.64, 20.32]], "width": 0, "layer": "outline" },
+      { "line": [[40.64, 20.32], [0, 20.32]], "width": 0, "layer": "outline" },
+      { "line": [[0, 20.32], [0, 0]], "width": 0, "layer": "outline" },
+      { "hole": [2.54, 2.54], "drill": 3.175 },
+      { "hole": [38.1, 2.54], "drill": 3.175 },
+      { "hole": [2.54, 17.78], "drill": 3.175 },
+      { "hole": [38.1, 17.78], "drill": 3.175 },
+      { "text": "A2I", "at": [11.43, 18.78], "size": 1.016, "layer": "silk.top", "ratio": 15, "align": "center" },
+      { "text": "A IN", "at": [2.69, 5.6], "size": 0.8128, "layer": "silk.top", "ratio": 15, "align": "center" }
+    ]
+  },
+  "eagle": {
+    "board": [
+      ["board",
+        ["designrules", { "name": "oshpark-2layer" },
+          ["description", { "language": "en" }, "<b>OSH Park Design Rules</b>\n<p>\nPlease make sure your boards conform to these design rules.\n</p>\n<p>\nNote, that not all DRC settings must be set by the manufacturer. Several can be adjusted for the design, including those listed on our docs page here. \n<a href=\"http://docs.oshpark.com/design-tools/eagle/design-rules-files/\">Adjustable Settings</a>\n</p>"],
+          ["param", { "name": "layerSetup", "value": "(1*16)" }],
+          ["param", { "name": "mtCopper", "value": "0.035559375mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.0356mm 0.035559375mm" }],
+          ["param", { "name": "mtIsolate", "value": "1.6mm 0.1499mm 0.2007mm 0.1499mm 0.2007mm 0.1499mm 0.2007mm 0.1499mm 0.2007mm 0.1499mm 0.2007mm 0.1499mm 0.2007mm 0.1499mm 0.2007mm" }],
+          ["param", { "name": "mdWireWire", "value": "6mil" }],
+          ["param", { "name": "mdWirePad", "value": "6mil" }],
+          ["param", { "name": "mdWireVia", "value": "6mil" }],
+          ["param", { "name": "mdPadPad", "value": "6mil" }],
+          ["param", { "name": "mdPadVia", "value": "6mil" }],
+          ["param", { "name": "mdViaVia", "value": "6mil" }],
+          ["param", { "name": "mdSmdPad", "value": "6mil" }],
+          ["param", { "name": "mdSmdVia", "value": "6mil" }],
+          ["param", { "name": "mdSmdSmd", "value": "6mil" }],
+          ["param", { "name": "mdViaViaSameLayer", "value": "8mil" }],
+          ["param", { "name": "mnLayersViaInSmd", "value": "2" }],
+          ["param", { "name": "mdCopperDimension", "value": "15mil" }],
+          ["param", { "name": "mdDrill", "value": "6mil" }],
+          ["param", { "name": "mdSmdStop", "value": "0mil" }],
+          ["param", { "name": "msWidth", "value": "6mil" }],
+          ["param", { "name": "msDrill", "value": "10mil" }],
+          ["param", { "name": "msMicroVia", "value": "10mil" }],
+          ["param", { "name": "msBlindViaRatio", "value": "0.500000" }],
+          ["param", { "name": "rvPadTop", "value": "0.250000" }],
+          ["param", { "name": "rvPadInner", "value": "0.250000" }],
+          ["param", { "name": "rvPadBottom", "value": "0.250000" }],
+          ["param", { "name": "rvViaOuter", "value": "0.250000" }],
+          ["param", { "name": "rvViaInner", "value": "0.250000" }],
+          ["param", { "name": "rvMicroViaOuter", "value": "0.250000" }],
+          ["param", { "name": "rvMicroViaInner", "value": "0.250000" }],
+          ["param", { "name": "rlMinPadTop", "value": "5mil" }],
+          ["param", { "name": "rlMaxPadTop", "value": "20mil" }],
+          ["param", { "name": "rlMinPadInner", "value": "5mil" }],
+          ["param", { "name": "rlMaxPadInner", "value": "20mil" }],
+          ["param", { "name": "rlMinPadBottom", "value": "5mil" }],
+          ["param", { "name": "rlMaxPadBottom", "value": "20mil" }],
+          ["param", { "name": "rlMinViaOuter", "value": "5mil" }],
+          ["param", { "name": "rlMaxViaOuter", "value": "20mil" }],
+          ["param", { "name": "rlMinViaInner", "value": "5mil" }],
+          ["param", { "name": "rlMaxViaInner", "value": "20mil" }],
+          ["param", { "name": "rlMinMicroViaOuter", "value": "5mil" }],
+          ["param", { "name": "rlMaxMicroViaOuter", "value": "20mil" }],
+          ["param", { "name": "rlMinMicroViaInner", "value": "5mil" }],
+          ["param", { "name": "rlMaxMicroViaInner", "value": "20mil" }],
+          ["param", { "name": "psTop", "value": "-1" }],
+          ["param", { "name": "psBottom", "value": "-1" }],
+          ["param", { "name": "psFirst", "value": "-1" }],
+          ["param", { "name": "psElongationLong", "value": "100" }],
+          ["param", { "name": "psElongationOffset", "value": "100" }],
+          ["param", { "name": "mvStopFrame", "value": "1.000000" }],
+          ["param", { "name": "mvCreamFrame", "value": "0.000000" }],
+          ["param", { "name": "mlMinStopFrame", "value": "2.5mil" }],
+          ["param", { "name": "mlMaxStopFrame", "value": "2.5mil" }],
+          ["param", { "name": "mlMinCreamFrame", "value": "0mil" }],
+          ["param", { "name": "mlMaxCreamFrame", "value": "0mil" }],
+          ["param", { "name": "mlViaStopLimit", "value": "0mil" }],
+          ["param", { "name": "srRoundness", "value": "0.000000" }],
+          ["param", { "name": "srMinRoundness", "value": "0mil" }],
+          ["param", { "name": "srMaxRoundness", "value": "0mil" }],
+          ["param", { "name": "slThermalIsolate", "value": "10mil" }],
+          ["param", { "name": "slThermalsForVias", "value": "0" }],
+          ["param", { "name": "dpMaxLengthDifference", "value": "10mm" }],
+          ["param", { "name": "dpGapFactor", "value": "2.500000" }],
+          ["param", { "name": "checkGrid", "value": "0" }],
+          ["param", { "name": "checkAngle", "value": "0" }],
+          ["param", { "name": "checkFont", "value": "1" }],
+          ["param", { "name": "checkRestrict", "value": "1" }],
+          ["param", { "name": "useDiameter", "value": "13" }],
+          ["param", { "name": "maxErrors", "value": "50" }]]]
+    ]
+  }
+}

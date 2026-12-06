@@ -1,12 +1,14 @@
 // Board copper as geometry: every pad, SMD, via and trace as shapes (a segment or convex
 // polygon grown by a radius) on its layers, with its net, plus the board outline and holes.
+// Copper drawn in a footprint (a solder jumper's shaped pads, say) counts too: it takes the net
+// of the pad it touches.
 // Shared by the design-rule check (drc.ts) and pour computation (pour.ts).
 
 import { arcFromChord, arcPoints } from '../geom/arc';
 import type { Point } from '../geom/transform';
 import { apply, placement } from '../geom/transform';
 import { netPads, ProjectIndex } from './derive';
-import { footprintTransform } from './geometry';
+import { footprintTransform, mirrorLayer } from './geometry';
 import type { CopperKind, DesignRules } from './rules';
 import type * as O from './types';
 
@@ -36,6 +38,10 @@ export interface Item {
   /** Pads and vias: the centre, and (pads) the pad's own x and y directions (for thermal spokes). */
   center?: Point;
   axes?: [Point, Point];
+  /** Pads and footprint copper: the part they belong to. */
+  part?: string;
+  /** Copper drawn in a footprint (not a pad). */
+  graphic?: boolean;
 }
 
 export function boxOf(shapes: Shape[]): Box {
@@ -243,6 +249,52 @@ function axesOf(toWorld: (p: Point) => Point): [Point, Point] {
   return [unit(toWorld({ x: 1, y: 0 })), unit(toWorld({ x: 0, y: 1 }))];
 }
 
+/** Copper shapes of a footprint graphic (in footprint coordinates); none for text. */
+export function graphicShapes(g: O.Graphic): Shape[] {
+  if ('line' in g) return lineShapes(g.line, g.curve, g.width / 2);
+  if ('circle' in g) return [{ t: 'cap', a: { x: g.circle[0], y: g.circle[1] }, b: { x: g.circle[0], y: g.circle[1] }, r: g.radius + g.width / 2 }];
+  if ('rect' in g) {
+    const [[x1, y1], [x2, y2]] = g.rect;
+    const c = { x: (x1 + x2) / 2, y: (y1 + y2) / 2 }, a = ((g.rot ?? 0) * Math.PI) / 180;
+    const turn = (x: number, y: number) => ({ x: c.x + (x - c.x) * Math.cos(a) - (y - c.y) * Math.sin(a), y: c.y + (x - c.x) * Math.sin(a) + (y - c.y) * Math.cos(a) });
+    return [{ t: 'poly', pts: [turn(x1, y1), turn(x2, y1), turn(x2, y2), turn(x1, y2)], r: 0 }];
+  }
+  if ('polygon' in g) {
+    const pts = g.polygon.map(([x, y]) => ({ x, y }));
+    return triangulate(pts).map((tri) => ({ t: 'poly', pts: tri, r: g.width / 2 }) as Shape);
+  }
+  return [];
+}
+
+/** A simple polygon as triangles (ear clipping), so concave outlines become convex shapes. */
+export function triangulate(pts: Point[]): Point[][] {
+  const v = pts.filter((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1]!.x, p.y - pts[i - 1]!.y) > EPS);
+  if (v.length > 1 && Math.hypot(v[0]!.x - v.at(-1)!.x, v[0]!.y - v.at(-1)!.y) <= EPS) v.pop();
+  if (v.length < 3) return v.length ? [v] : [];
+  let area = 0;
+  for (let i = 0; i < v.length; i++) area += cross(v[i]!, v[(i + 1) % v.length]!);
+  if (area < 0) v.reverse();
+  const out: Point[][] = [];
+  let guard = 0;
+  while (v.length > 3 && guard++ < 10000) {
+    let cut = false;
+    for (let i = 0; i < v.length; i++) {
+      const a = v[(i + v.length - 1) % v.length]!, b = v[i]!, c = v[(i + 1) % v.length]!;
+      if (cross(sub(b, a), sub(c, b)) <= EPS) continue;
+      const inTri = v.some((p) => p !== a && p !== b && p !== c
+        && cross(sub(b, a), sub(p, a)) > EPS && cross(sub(c, b), sub(p, b)) > EPS && cross(sub(a, c), sub(p, c)) > EPS);
+      if (inTri) continue;
+      out.push([a, b, c]);
+      v.splice(i, 1);
+      cut = true;
+      break;
+    }
+    if (!cut) break;
+  }
+  out.push([...v]);
+  return out;
+}
+
 export function collect(project: O.Project, rules: DesignRules, index: ProjectIndex): Item[] {
   const board = project.board!;
   const stack = board.layers.length ? board.layers : ['copper.top', 'copper.bottom'];
@@ -256,6 +308,7 @@ export function collect(project: O.Project, rules: DesignRules, index: ProjectIn
     const fp = fpId ? index.footprints.get(fpId) : undefined;
     if (!fp) continue;
     const FT = footprintTransform(f);
+    const own: Item[] = [];
     for (const pad of fp.pads) {
       const PT = placement(pad.at[0], pad.at[1], { angle: pad.rot ?? 0, mirror: false, spin: false });
       const toWorld = (p: Point) => {
@@ -265,12 +318,33 @@ export function collect(project: O.Project, rules: DesignRules, index: ProjectIn
       const shapes = padShapes(pad, rules).map((s) => transformShape(s, toWorld));
       const layers = pad.smd ? new Set([(pad.side === 'bottom') !== (f.side === 'bottom') ? 'copper.bottom' : 'copper.top']) : new Set(stack);
       const net = netOfPad.get(`${f.part}\u0000${pad.name}`);
-      items.push({
+      own.push({
         kind: pad.smd ? 'smd' : 'pad', net: net ?? `\u0000${f.part}.${pad.name}`,
         label: `pad ${f.part}.${pad.name}${net ? ` (${net})` : ''}`, layers, shapes, box: boxOf(shapes), obj: f, ref: `${f.part}\u0000${pad.name}`,
-        center: toWorld({ x: 0, y: 0 }), axes: axesOf(toWorld),
+        center: toWorld({ x: 0, y: 0 }), axes: axesOf(toWorld), part: f.part,
       });
     }
+    // Copper drawn in the footprint: the net of the pad it touches (its own net if none).
+    const toBoard = (p: Point) => apply(FT, p.x, p.y);
+    fp.graphics.forEach((g, k) => {
+      if (!('layer' in g) || !g.layer.startsWith('copper.')) return;
+      const layer = f.side === 'bottom' ? mirrorLayer(g.layer) : g.layer;
+      if (!stack.includes(layer)) return;
+      const shapes = graphicShapes(g).map((sh) => transformShape(sh, toBoard));
+      if (!shapes.length) return;
+      const item: Item = {
+        kind: 'smd', net: `\u0000${f.part}.copper${k}`, label: `copper of ${f.part}`, layers: new Set([layer]),
+        shapes, box: boxOf(shapes), obj: f, ref: {}, part: f.part, graphic: true,
+      };
+      const pad = own.find((q) => q.layers.has(layer) && gap(q, item).d <= EPS);
+      if (pad) {
+        item.net = pad.net;
+        item.ref = pad.ref;
+        item.label = `copper of ${pad.label}`;
+      }
+      own.push(item);
+    });
+    items.push(...own);
   }
   for (const net of project.nets) {
     for (const t of net.traces ?? []) {

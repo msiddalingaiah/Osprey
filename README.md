@@ -138,7 +138,9 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   the pad. No via goes on an SMD pad (solder would wick down it in reflow): signal vias keep
   0.1 mm from every SMD pad, or at least off it where that is the only way through; a
   connection that fits only through a via in a pad is left as an airwire. A route that meets
-  its own net's copper on the way joins it there rather than crossing it, and a wild detour (a
+  its own net's copper on the way joins it there rather than crossing it (or, passing one of
+  its own pads closer than the clearance, ends in it with a short stub, not a sliver of gap
+  beside it), and a wild detour (a
   route more than 2.5 times its connection's length plus 4 mm) is not taken: it would wind round
   other parts and cross its own net, which reads as an overlap at a glance. The connection stays
   an airwire to route by hand, and Place, which routes its candidates, favours placements
@@ -207,7 +209,9 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   what's involved (the view stays put), clicking it again unmarks it, and only the problems
   chosen are marked. The list updates as you edit. Rules come from the board
   (as imported from Eagle) and can be loaded from an Eagle `.dru` file; values the file doesn't
-  set are kept. Poured copper is checked too.
+  set are kept. Poured copper is checked too, and so is copper drawn in a footprint (a solder
+  jumper's shaped pads): it takes the net of the pad it touches, Autoroute keeps clear of it,
+  and it isn't checked against its own footprint's pads (a jumper's gap is narrow by design).
 - **Electrical rule check** (schematic): the Electrical rules panel finds what the board's DRC
   can't see. Errors: outputs driving each other or an open-collector output, an output driving
   a supply, different supplies joined, a pin on two nets. Warnings: unconnected pins, nets with

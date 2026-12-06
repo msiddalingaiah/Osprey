@@ -133,3 +133,35 @@ describe('autoroute', () => {
     });
   }
 });
+
+describe('near misses of a net\'s own pads', () => {
+  // a2i placed, signals unrouted: SDA's long route used to run 0.12 mm past R5's SDA pad (its
+  // own net, so no DRC problem) and on to J2, with a sliver of gap beside the pad.
+  it('a route that passes its own pad closer than the clearance ends in it', async () => {
+    const { readProject } = await import('../src/model/file');
+    const { collect, gap } = await import('../src/model/copper');
+    const { ProjectIndex } = await import('../src/model/derive');
+    const { DesignRules, designRules } = await import('../src/model/rules');
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { Transaction } = await import('../src/edit/ops');
+    const { autoroute } = await import('../src/edit/autoroute');
+    const p = readProject(readFileSync(join(__dirname, 'fixtures', 'a2i-unrouted.osprey'), 'utf8'));
+    autoroute(p, new Transaction('route'));
+    const rules = new DesignRules(designRules(p));
+    const items = collect(p, rules, new ProjectIndex(p));
+    const pads = items.filter((i) => (i.kind === 'smd' || i.kind === 'pad') && !i.graphic && !i.net.startsWith('\u0000'));
+    const wires = items.filter((i) => i.kind === 'wire');
+    const slivers: string[] = [];
+    for (const w of wires) for (const q of pads) {
+      if (q.net !== w.net || ![...w.layers].some((l) => q.layers.has(l))) continue;
+      const n = gap(w, q);
+      if (n.d <= 1e-6 || n.d >= rules.clearance('wire', q.kind) - 1e-6) continue;
+      // Running past (closest along the trace's length), not coming in to it at an end.
+      const [a, b] = (w.obj as { line: [number, number][] }).line;
+      const atEnd = [a!, b!].some((e) => Math.hypot(e[0] - n.p.x, e[1] - n.p.y) < 0.05);
+      if (!atEnd) slivers.push(`${q.label}: ${n.d.toFixed(3)} mm`);
+    }
+    expect(slivers).toEqual([]);
+  }, 120_000);
+});

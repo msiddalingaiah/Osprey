@@ -74,6 +74,9 @@ export function drc(project: O.Project): DrcResult {
       const b = sorted[j]!;
       if (b.box.minX > a.box.maxX + margin) break;
       if (a.net === b.net) continue;
+      // A footprint's own drawn copper against its own pads: the footprint's design (a solder
+      // jumper's gap is meant to be narrow).
+      if (a.part !== undefined && a.part === b.part && (a.graphic || b.graphic)) continue;
       if (b.box.minY > a.box.maxY + margin || a.box.minY > b.box.maxY + margin) continue;
       const shared = [...a.layers].filter((l) => b.layers.has(l));
       if (!shared.length) continue;

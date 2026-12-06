@@ -191,7 +191,10 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
     for (const run of found.runs) for (let i = 1; i < run.pts.length; i++) legs.push({ line: [run.pts[i - 1]!, run.pts[i]!], layer: run.layer });
     // A route on one layer that runs into its own net's copper on the way joins it there,
     // rather than crossing it and running on (a loop of the net's own copper).
-    if (!found.vias.length && legs.length) legs = joinAtContacts(project, a.net, legs, from.at, to.at);
+    // So does one that passes closer to its own net's pad than the clearance (a near miss
+    // would run past the pad with a sliver of gap): it ends in the pad, with a short stub.
+    const near = width / 2 + Math.max(checker.rules.clearance('wire', 'smd'), checker.rules.clearance('wire', 'pad'));
+    if (!found.vias.length && legs.length) legs = joinAtContacts(project, a.net, legs, from.at, to.at, near);
     // A wild detour (a route many times the connection's length) is no route: it winds round
     // other parts, crosses its own net and looks like an overlap at a glance. Left as an
     // airwire, to route by hand (or for Place to find a placement that routes cleanly).
@@ -291,7 +294,7 @@ function tidyViaSpot(checker: ClearanceChecker, net: string, pad: O.Pt, padBox: 
  * crossing it. Contact: the route's centre line inside that copper (a trace's width, a pad's
  * box). Copper of the net joined to neither end is crossed as it is (it joins all three).
  */
-function joinAtContacts(project: O.Project, net: string, legs: Leg[], from: O.Pt, to: O.Pt): Leg[] {
+function joinAtContacts(project: O.Project, net: string, legs: Leg[], from: O.Pt, to: O.Pt, near = 0): Leg[] {
   const layer = legs[0]!.layer;
   const n = project.nets.find((x) => x.name === net);
   // The net's copper on this layer: traces, and pads (boxes) and vias as points with a reach.
@@ -330,15 +333,36 @@ function joinAtContacts(project: O.Project, net: string, legs: Leg[], from: O.Pt
     const [a, b] = legs[i]!.line, len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(len / 0.05));
     for (let j = i === 0 ? 0 : 1; j <= k; j++) samples.push({ p: [a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k], leg: i });
   }
-  const inPieces = (p: O.Pt, pieces: Set<number>) => items.some((it, i) => pieces.has(find(i)) && inside(it, p));
+  // The piece's item a point is in (or, for pads, within `grow` of: a near miss).
+  const itemIn = (p: O.Pt, pieces: Set<number>, grow: number) =>
+    items.find((it, i) => pieces.has(find(i)) && (inside(it, p) || (grow > 0 && it.kind === 'box' && rectDistance(it.b, p) <= grow + 1e-6)));
+  // Where a stub from p goes into an item: the nearest point of its inner part.
+  const into = (it: Item, p: O.Pt): O.Pt => {
+    if (it.kind === 'seg') {
+      const dx = it.b[0] - it.a[0], dy = it.b[1] - it.a[1], L = dx * dx + dy * dy;
+      const t = L === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - it.a[0]) * dx + (p[1] - it.a[1]) * dy) / L));
+      return [it.a[0] + t * dx, it.a[1] + t * dy];
+    }
+    const cx = (it.b.minX + it.b.maxX) / 2, cy = (it.b.minY + it.b.maxY) / 2;
+    const hx = 0.35 * (it.b.maxX - it.b.minX), hy = 0.35 * (it.b.maxY - it.b.minY);
+    return [Math.max(cx - hx, Math.min(cx + hx, p[0])), Math.max(cy - hy, Math.min(cy + hy, p[1]))];
+  };
   let s0 = 0;
-  for (let k = 0; k < samples.length; k++) if (inPieces(samples[k]!.p, startPieces)) s0 = k;
+  for (let k = 0; k < samples.length; k++) if (itemIn(samples[k]!.p, startPieces, near)) s0 = k;
   let s1 = samples.length - 1;
-  for (let k = s0 + 1; k < samples.length; k++) if (inPieces(samples[k]!.p, endPieces)) { s1 = k; break; }
+  for (let k = s0 + 1; k < samples.length; k++) if (itemIn(samples[k]!.p, endPieces, near)) { s1 = k; break; }
   if (s0 === 0 && s1 === samples.length - 1) return legs;
-  // The route between those two samples, along its own corners.
+  // The route between those two samples, along its own corners, with a stub into the copper
+  // at either end the route only came near.
   const A = samples[s0]!, B = samples[s1]!;
-  const cut: O.Pt[] = [[r4(A.p[0]), r4(A.p[1])], ...pts.slice(A.leg + 1, B.leg + 1), [r4(B.p[0]), r4(B.p[1])]];
+  const stub = (p: O.Pt, pieces: Set<number>): O.Pt[] => {
+    if (itemIn(p, pieces, 0)) return [];
+    const it = itemIn(p, pieces, near);
+    return it ? [into(it, p)] : [];
+  };
+  const cut: O.Pt[] = [
+    ...stub(A.p, startPieces), [r4(A.p[0]), r4(A.p[1])], ...pts.slice(A.leg + 1, B.leg + 1), [r4(B.p[0]), r4(B.p[1])], ...stub(B.p, endPieces),
+  ].map((q) => [r4(q[0]!), r4(q[1]!)] as O.Pt);
   const out: Leg[] = [];
   for (let i = 1; i < cut.length; i++) {
     const p = cut[i - 1]!, q = cut[i]!;
