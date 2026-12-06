@@ -67,6 +67,8 @@ export default defineConfig({
   // Relative URLs, so the build works from any folder or port.
   base: './',
   plugins: [serviceWorker()],
+  // Workers (app/place-worker.ts) as ES modules: they import the shared model code.
+  worker: { format: 'es' },
   test: {
     environment: 'jsdom',
     include: ['test/**/*.test.ts'],

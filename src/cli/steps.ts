@@ -16,6 +16,7 @@ import { readLibrary, readProject, writeProject } from '../model/file';
 import { subcircuitBlocks } from '../edit/subcircuit';
 import { lcscStatus, readLcscTable, setLcscParts, type LcscPart, type LcscStatus } from '../model/lcsc';
 import { parseDru } from '../model/rules';
+import { QUICK_PLACE } from '../edit/autoplace';
 import type * as O from '../model/types';
 
 export type UserDirSub = 'libraries' | 'rules' | 'cam' | 'parts' | 'subcircuits';
@@ -267,11 +268,14 @@ export const STEPS: Record<string, Step> = {
   },
   place: {
     id: 'tools.place',
-    help: "Place the board's unlocked parts block by block, and fit the outline",
+    arg: '[polish|quick]',
+    help: "Place the board's unlocked parts: optimised, the best results routed to choose (place=polish: improve the placement as it is, small moves only; place=quick: a fast first pass)",
     run: (c) => {
       needBoard(c);
-      const r = c.editor.autoplace();
-      return { summary: r.parts ? `Placed ${plural(r.parts, 'part')} on a ${r.width} × ${r.height} mm board` : 'No unlocked parts to place' };
+      if (c.arg && c.arg !== 'polish' && c.arg !== 'quick') throw new UsageError(`place takes no argument, polish or quick, not "${c.arg}"`);
+      const r = c.editor.autoplace(undefined, c.arg === 'quick' ? QUICK_PLACE : { polish: c.arg === 'polish' });
+      const routed = r.routed ? `; routed: ${r.routed.length} mm, ${plural(r.routed.vias, 'via')}${r.routed.unrouted ? `, ${r.routed.unrouted} unrouted` : ''}` : '';
+      return { summary: r.parts ? `Placed ${plural(r.parts, 'part')} on a ${r.width} × ${r.height} mm board${routed}` : 'No unlocked parts to place' };
     },
   },
   route: {

@@ -2,7 +2,8 @@
 // (pads and vias, which the solder mask leaves bare and the silkscreen can't print on; holes;
 // the board edge; silkscreen outlines; each other) to a clear spot next to their part.
 //
-// Labels that are already clear stay where they are, so hand placement is kept. A label that
+// Labels that are already clear stay where they are, so hand placement is kept; a label left
+// away from its part (more than 2.5 mm off) moves back. A label that
 // moves becomes a smashed label (its part is smashed if it wasn't), centred on its new spot,
 // read left to right or bottom to top. Candidates are tried on a grid around the part, nearest
 // first; a spot nearer another part than its own reads as that part's label, which costs.
@@ -198,8 +199,15 @@ export function arrangeLabels(project: O.Project, tx: Transaction, index = new P
   // Names first, then values; the larger text first within each, as it is the harder to fit.
   const order = [...items].sort((a, b) => (a.attr === b.attr ? area(b.r) - area(a.r) : a.attr === 'NAME' ? -1 : 1));
   const others = infos.map((i) => ({ placement: i.placement, box: i.box }));
+  /**
+   * A label away from its part: further from it than the first reach (2.5 mm). Left behind when
+   * a part moves without its labels (a placement written by a script, say); moved back like a
+   * label on copper.
+   */
+  const stray = (it: Item) => Math.max(0, rectGap(it.r, it.partBox)) > REACH[0]!;
   for (const it of order) {
-    if (violation(it.r, it.side, it.obstacle) <= 1e-9) continue;
+    const astray = stray(it);
+    if (!astray && violation(it.r, it.side, it.obstacle) <= 1e-9) continue;
     grid.remove(it.obstacle);
     const w = lineWidth(it.text, it.label.size);
     const h = it.label.size;
@@ -228,7 +236,7 @@ export function arrangeLabels(project: O.Project, tx: Transaction, index = new P
     }
     const name = `${it.f.part} ${it.attr === 'NAME' ? 'name' : 'value'}`;
     const before = violation(it.r, it.side, it.obstacle);
-    if (!best || best.v >= before) {
+    if (!best || (astray ? best.v > before + 1e-9 : best.v >= before)) {
       grid.add(it.obstacle);
       result.crowded.push(name);
       continue;

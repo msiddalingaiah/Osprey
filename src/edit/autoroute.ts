@@ -25,6 +25,8 @@ import { findDetour } from './walkaround';
 export interface AutorouteOptions {
   /** Longest run on the bottom layer, through two vias, when the top is blocked (mm; 0: top only). */
   maxBottomRun?: number;
+  /** Ground vias under their pad's own part: never (default), when nothing else fits, or first. */
+  groundViasUnder?: 'no' | 'allow' | 'prefer';
 }
 
 export interface AutorouteResult {
@@ -44,6 +46,8 @@ const BOTTOM = 'copper.bottom';
 const STEP = 0.127;
 /** Room between an SMD pad's via and any pad's copper, for a solder mask dam (mm, ≈ 12 mil). */
 const VIA_PAD_GAP = 0.3;
+/** The least gap from a signal via's copper to any SMD pad (mm): a solder mask dam between them. */
+const SIGNAL_VIA_PAD_GAP = 0.1;
 /** How far from an SMD ground pad its via may go (mm). */
 const VIA_REACH = 2.5;
 const DEFAULT_BOTTOM_RUN = 8;
@@ -75,6 +79,7 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
     checker = new ClearanceChecker(project, index);
     anchorList = anchors(project, index);
     grids.clear();
+    smdBoxes = undefined;
   };
   const grid = (net: string, layer: string, width: number) => {
     const key = `${net}|${layer}|${width}`;
@@ -82,14 +87,27 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
     if (!g) grids.set(key, (g = checker.obstacles(net, layer, width, STEP)));
     return g;
   };
-  const viaGrid = (net: string, drill: number) => {
+  let smdBoxes: Rect[] | undefined;
+  const smdPadBoxes = () => (smdBoxes ??= footprintInfos(project).filter((f) => f.smd).flatMap((f) => f.pads.map((q) => q.box)));
+  const viaGrid = (net: string, drill: number, padGap = SIGNAL_VIA_PAD_GAP) => {
     const D = checker.rules.viaDiameter(drill, 0);
-    const key = `${net}|via|${D}`;
+    const key = `${net}|via|${D}|${padGap}`;
     let g = grids.get(key);
     if (!g) {
       const per = stack.map((l) => checker.obstacles(net, l, D, STEP, 'via'));
       const blocked = new Uint8Array(per[0]!.blocked.length);
       for (const p of per) for (let i = 0; i < blocked.length; i++) blocked[i] = blocked[i]! | p.blocked[i]!;
+      // No via on an SMD pad, of any net (its own included): solder would wick down it in reflow.
+      // Its copper keeps `padGap` from the pad: room for a solder mask dam, or at least off it.
+      const { x0, y0, w, h, step } = per[0]!;
+      const reach = D / 2 + padGap;
+      for (const b of smdPadBoxes()) {
+        const i0 = Math.max(0, Math.floor((b.minX - reach - x0) / step)), i1 = Math.min(w - 1, Math.ceil((b.maxX + reach - x0) / step));
+        const j0 = Math.max(0, Math.floor((b.minY - reach - y0) / step)), j1 = Math.min(h - 1, Math.ceil((b.maxY + reach - y0) / step));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          if (rectDistance(b, [x0 + i * step, y0 + j * step]) < reach - 1e-9) blocked[j * w + i] = 1;
+        }
+      }
       grids.set(key, (g = { ...per[0]!, blocked }));
     }
     return g;
@@ -119,7 +137,9 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
         const boxes = infos.flatMap((f) => f.pads.map((q) => q.box));
         const part = infos.find((f) => f.part === pad.pad?.part);
         const centre = part ? rectCenter(part.box) : { x: pad.at[0], y: pad.at[1] };
-        const spot = viaSpot(checker, net, pad.at, [centre.x, centre.y], boxes, viaR, drill, width);
+        const padBox = part?.pads.find((q) => q.name === pad.pad?.pad)?.box;
+        const spot = (padBox && tidyViaSpot(checker, net, pad.at, padBox, [centre.x, centre.y], boxes, viaR, drill, width, opts.groundViasUnder ?? 'no'))
+          ?? viaSpot(checker, net, pad.at, [centre.x, centre.y], boxes, viaR, drill, width, opts.groundViasUnder !== 'no' ? undefined : part?.box);
         if (!spot) continue;
         addRoute(project, net, [{ line: [pad.at, spot], layer: TOP }], [spot], tx);
         result.groundVias++;
@@ -143,21 +163,23 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
     const width = traceWidth(project, a.net);
     const drill = viaDrill(project, a.net);
     const startOn = from.layers.includes(TOP) ? TOP : from.layers[0]!;
-    const tryRoute = (layers: string[], vias: boolean) => {
+    const tryRoute = (layers: string[], vias: boolean, padGap = SIGNAL_VIA_PAD_GAP) => {
       const order = [startOn, ...layers.filter((l) => l !== startOn)].filter((l) => layers.includes(l));
       return findDetour(checker, {
         net: a.net,
         width,
         layers: order.map((name) => ({ name, grid: grid(a.net, name, width) })),
-        ...(vias ? { vias: { grid: viaGrid(a.net, drill), drill } } : {}),
+        ...(vias ? { vias: { grid: viaGrid(a.net, drill, padGap), drill } } : {}),
         from: from.at,
         to: to.at,
         endLayers: to.layers.filter((l) => layers.includes(l)),
       });
     };
     let found = from.layers.includes(TOP) && to.layers.includes(TOP) ? tryRoute([TOP], false) : undefined;
-    if (!found && maxBottom > 0) {
-      const d = tryRoute([TOP, BOTTOM], true);
+    // Vias with a mask dam from every SMD pad first; where that finds no way, vias just off them.
+    for (const gap of [SIGNAL_VIA_PAD_GAP, 0]) {
+      if (found || maxBottom <= 0) break;
+      const d = tryRoute([TOP, BOTTOM], true, gap);
       const bottom = d?.runs.filter((r) => r.layer === BOTTOM).reduce((s, r) => s + polyLength(r.pts), 0) ?? 0;
       if (d && bottom <= maxBottom + 1e-9) found = d;
     }
@@ -202,7 +224,7 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
  * heat into the plane), and it goes on the pad's outer side, away from its part's other pads,
  * where it can. The nearest such spot within VIA_REACH that fits and the trace reaches.
  */
-function viaSpot(checker: ClearanceChecker, net: string, pad: O.Pt, partCentre: O.Pt, pads: Rect[], viaR: number, drill: number, width: number): O.Pt | undefined {
+function viaSpot(checker: ClearanceChecker, net: string, pad: O.Pt, partCentre: O.Pt, pads: Rect[], viaR: number, drill: number, width: number, notUnder?: Rect): O.Pt | undefined {
   const out = { x: pad[0] - partCentre[0], y: pad[1] - partCentre[1] };
   const outLen = Math.hypot(out.x, out.y);
   let best: { at: O.Pt; score: number } | undefined;
@@ -212,6 +234,7 @@ function viaSpot(checker: ClearanceChecker, net: string, pad: O.Pt, partCentre: 
       const t = (2 * Math.PI * k) / n;
       const s: O.Pt = [r4(pad[0] + r * Math.cos(t)), r4(pad[1] + r * Math.sin(t))];
       if (pads.some((b) => rectDistance(b, s) < viaR + VIA_PAD_GAP - 1e-9)) continue;
+      if (notUnder && rectDistance(notUnder, s) < viaR - 1e-9) continue;
       // Toward the part's middle (between its pads) costs extra length.
       const inward = outLen > 1e-6 ? -((s[0] - pad[0]) * out.x + (s[1] - pad[1]) * out.y) / (outLen * r) : 0;
       const score = r + Math.max(0, inward) * 1.0;
@@ -222,6 +245,32 @@ function viaSpot(checker: ClearanceChecker, net: string, pad: O.Pt, partCentre: 
     }
   }
   return best?.at;
+}
+
+/**
+ * A tidy spot for an SMD pad's ground via: on a straight stub in line with the pad, VIA_PAD_GAP
+ * from the pad's edge to the via's copper, the same for every pad. Straight out from the part
+ * first, then to either side, then inward under the part when `under` allows it (first when it
+ * prefers it). Undefined when none fits (viaSpot then searches around the pad).
+ */
+function tidyViaSpot(checker: ClearanceChecker, net: string, pad: O.Pt, padBox: Rect, partCentre: O.Pt, pads: Rect[], viaR: number, drill: number, width: number, under: 'no' | 'allow' | 'prefer'): O.Pt | undefined {
+  const ox = pad[0] - partCentre[0], oy = pad[1] - partCentre[1];
+  const hw = (padBox.maxX - padBox.minX) / 2, hh = (padBox.maxY - padBox.minY) / 2;
+  const cx = (padBox.minX + padBox.maxX) / 2, cy = (padBox.minY + padBox.maxY) / 2;
+  const dirs = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([dx, dy]) => {
+    const dot = dx * ox + dy * oy;
+    const rank = Math.abs(dot) < 1e-6 ? 1 : dot > 0 ? 0 : 2;
+    return { dx, dy, rank: under === 'prefer' && rank === 2 ? -1 : rank };
+  }).filter((d) => under !== 'no' || d.rank !== 2).sort((a, b) => a.rank - b.rank);
+  for (const d of dirs) {
+    const reach = (d.dx ? hw : hh) + VIA_PAD_GAP + viaR;
+    const s: O.Pt = [r4(cx + d.dx * reach), r4(cy + d.dy * reach)];
+    if (pads.some((b) => rectDistance(b, s) < viaR + VIA_PAD_GAP - 1e-6)) continue;
+    if (checker.via(net, s, drill).length) continue;
+    if (!checker.clear(net, pad, s, TOP, width)) continue;
+    return s;
+  }
+  return undefined;
 }
 
 /** Distance from a point to a box (0 inside). */

@@ -17,7 +17,7 @@ import type { Point } from './geom/transform';
 import { componentName, ProjectIndex, sameNetName } from './model/derive';
 import { drc, type DrcResult, type Violation } from './model/drc';
 import { erc, ercKey, type ErcProblem, type ErcResult } from './model/erc';
-import { readLibrary, readProject, writeLibrary } from './model/file';
+import { readLibrary, readProject, writeLibrary, writeProject } from './model/file';
 import { freezePours, pourIsolate } from './model/pour';
 import { designRules, parseDru } from './model/rules';
 import { exportEagle, exportEagleLibrary } from './model/export-eagle';
@@ -30,7 +30,9 @@ import { buildBoardScene } from './scene/board';
 import { airwireNets, hideAirwires, type AirwireNet } from './scene/airwires';
 import { supplyReason, viaAlone } from './edit/properties';
 import { MIN_PRACTICAL_WIDTH, milToMm, parseWidth, TRACE_WIDTHS_MIL, traceWidth, widthLabel } from './edit/route';
-import { isGroundNet } from './model/placement';
+import { boardArea, isGroundNet } from './model/placement';
+import { DEFAULT_PLACE_PREFS, type PlacePrefs } from './edit/autoplace';
+import type { PlaceReply, PlaceRequest } from './app/place-worker';
 import { indexScene, type SceneIndex } from './scene/index';
 import { buildLibraryScene, libraryItemProps, type LibraryItemKind, type LibraryItemRef } from './scene/library';
 import { libraryProject } from './edit/library';
@@ -2198,11 +2200,85 @@ function suggestBlocksCmd(): void {
   flash(n ? `Suggested blocks for ${n} part(s): adjust with B, undo with Ctrl+Z` : 'Every part has a block already');
 }
 
-function placeBlocksCmd(): void {
-  if (!editor || !editable() || view !== 'board') return;
-  const res = editor.autoplace();
-  flash(res.parts ? `Placed ${res.parts} part(s) on a ${res.width} × ${res.height} mm board: undo with Ctrl+Z` : 'No unlocked parts to place');
+// ---------------------------------------------------------------------------
+// Placement (edit/autoplace.ts): worked out in a worker (app/place-worker.ts), applied as one
+// undo step. The layout rules are Preferences ▸ Placement, kept in this browser.
+
+/** The layout rules for placing and routing (Preferences ▸ Placement), defaults where unset. */
+function placePrefs(): PlacePrefs {
+  const get = (k: string) => {
+    try {
+      return localStorage.getItem(`osprey.place.${k}`);
+    } catch {
+      return null;
+    }
+  };
+  const gap = Number(get('bodyGap'));
+  const under = get('groundViasUnder');
+  return {
+    bodyGap: get('bodyGap') !== null && Number.isFinite(gap) && gap >= 0 ? gap : DEFAULT_PLACE_PREFS.bodyGap,
+    groundPinDown: get('groundPinDown') === null ? DEFAULT_PLACE_PREFS.groundPinDown : get('groundPinDown') === '1',
+    groundViasUnder: under === 'allow' || under === 'prefer' || under === 'no' ? under : DEFAULT_PLACE_PREFS.groundViasUnder,
+  };
 }
+function setPlacePref(k: keyof PlacePrefs, v: string): void {
+  try {
+    localStorage.setItem(`osprey.place.${k}`, v);
+  } catch {
+    /* not remembered */
+  }
+}
+
+/** A placement being worked out, if one is. */
+let placeWorker: Worker | undefined;
+
+/** Place the board's unlocked parts (or polish the placement as it is), in a worker. */
+function placeCmd(polish = false): void {
+  if (!editor || !editable() || view !== 'board' || !project?.board) return;
+  if (placeWorker) {
+    flash('Placing is already under way');
+    return;
+  }
+  if (move) commitMove();
+  const opts = { prefs: placePrefs(), polish };
+  const done = (parts: number) => {
+    const a = project?.board && boardArea(project.board);
+    flash(parts ? `${polish ? 'Polished' : 'Placed'} ${parts} part(s)${a ? ` on a ${(Math.round((a.outline.maxX - a.outline.minX) * 100) / 100)} × ${(Math.round((a.outline.maxY - a.outline.minY) * 100) / 100)} mm board` : ''}: undo with Ctrl+Z` : 'No unlocked parts to place');
+  };
+  if (typeof Worker === 'undefined') {
+    done(editor.autoplace(undefined, opts).parts);
+    return;
+  }
+  const ed = editor;
+  const text = writeProject(project);
+  const worker = new Worker(new URL('./app/place-worker.ts', import.meta.url), { type: 'module' });
+  placeWorker = worker;
+  flash(polish ? 'Polishing the placement…' : 'Placing…');
+  const finish = () => {
+    worker.terminate();
+    placeWorker = undefined;
+  };
+  worker.onmessage = (e: MessageEvent<PlaceReply>) => {
+    const r = e.data;
+    if (r.kind === 'progress') {
+      statusMsg.textContent = `${r.what}…`;
+      return;
+    }
+    finish();
+    if (r.kind === 'error') return showError(`Placing failed: ${r.message}`);
+    // The design changed meanwhile: the plan is for a board that no longer is.
+    if (editor !== ed || !project || writeProject(project) !== text) return flash('The board changed while placing: nothing applied. Place again.');
+    if (!r.plan) return done(0);
+    done(ed.applyPlacement(r.plan));
+  };
+  worker.onerror = (e) => {
+    finish();
+    showError(`Placing failed: ${e.message}`);
+  };
+  const req: PlaceRequest = { text, opts };
+  worker.postMessage(req);
+}
+const placeBlocksCmd = () => placeCmd(false);
 
 /**
  * The JLCPCB parts panel: how many parts have LCSC part numbers, the ones Assign would give
@@ -3506,7 +3582,7 @@ $('drc-run').addEventListener('click', runDrc);
 function autorouteCmd(): void {
   if (!editor || !editable() || view !== 'board' || !project?.board) return;
   if (move) commitMove();
-  const r = editor.autoroute();
+  const r = editor.autoroute({ groundViasUnder: placePrefs().groundViasUnder });
   runDrc();
   const left = r.left.length;
   flash(`Autorouted ${r.routed} connection${r.routed === 1 ? '' : 's'}${r.groundVias ? `, ${r.groundVias} ground via${r.groundVias === 1 ? '' : 's'}` : ''}${r.pours.length ? `, pours: ${r.pours.join(', ')}` : ''}; ${left ? `${left} left to route by hand` : 'nothing left'}. Ctrl+Z undoes`);
@@ -5041,12 +5117,43 @@ function renderPreferences(): void {
     el('h3', '', 'View'),
     check('Show block outlines (Shift+B)', showBlocks, setShowBlocks),
     check('Show poured copper (P)', showPours, setShowPours),
+    el('h3', '', 'Placement'),
+    el('p', 'pref-note', 'Rules for Place parts, Polish placement and Autoroute.'),
+    placeGapRow(),
+    check('Two-pin connectors with a ground pin: ground pin down', placePrefs().groundPinDown, (v) => setPlacePref('groundPinDown', v ? '1' : '0')),
+    placeUnderRow(),
     el('h3', '', 'JLCPCB parts'),
     check('Include through-hole parts', lcscThroughHole(), (v) => {
       tht.checked = v;
       tht.dispatchEvent(new Event('change'));
     }),
   );
+}
+
+/** Preferences ▸ Placement: the least gap between part outlines. */
+function placeGapRow(): HTMLElement {
+  const l = el('label', 'pref-row', 'Least gap between part outlines (mm) ');
+  const input = Object.assign(document.createElement('input'), { type: 'number', step: '0.01', min: '0', value: String(placePrefs().bodyGap) });
+  input.style.width = '5em';
+  input.addEventListener('change', () => {
+    const v = Number(input.value);
+    if (Number.isFinite(v) && v >= 0) setPlacePref('bodyGap', String(v));
+    input.value = String(placePrefs().bodyGap);
+  });
+  l.append(input);
+  return l;
+}
+
+/** Preferences ▸ Placement: ground vias under their own part. */
+function placeUnderRow(): HTMLElement {
+  const l = el('label', 'pref-row', 'Ground vias under their part ');
+  const sel = document.createElement('select');
+  for (const [v, t] of [['no', 'never'], ['allow', 'when nothing else fits'], ['prefer', 'first']] as const) {
+    sel.append(Object.assign(document.createElement('option'), { value: v, textContent: t, selected: placePrefs().groundViasUnder === v }));
+  }
+  sel.addEventListener('change', () => setPlacePref('groundViasUnder', sel.value));
+  l.append(sel);
+  return l;
 }
 
 /**
@@ -5202,7 +5309,14 @@ commands.add(
   { id: 'tools.pour', menu: 'Tools', group: 'draw', label: 'Draw a pour', enabled: onBoard, checked: () => !!pouring, run: () => (pouring ? stopPouring(true) : startPouring()) },
   { id: 'tools.via', menu: 'Tools', group: 'draw', label: 'Place vias', enabled: onBoard, checked: () => !!vias, run: () => (vias ? stopVias(true) : startVias()) },
   { id: 'tools.suggest-blocks', menu: 'Tools', group: 'auto', label: 'Suggest blocks', enabled: () => editable() && inDesign(), run: suggestBlocksCmd },
-  { id: 'tools.place', menu: 'Tools', group: 'auto', label: 'Place parts', enabled: canEditBoard, run: placeBlocksCmd },
+  {
+    id: 'tools.place', menu: 'Tools', group: 'auto', label: 'Place parts', enabled: canEditBoard, run: placeBlocksCmd,
+    title: "Place the board's unlocked parts by optimisation (short, uncrossed signal connections, decoupling caps at their pins, room for ground vias, a reachable VCC pour, parts lined up), routing the best results to pick one; layout rules in Preferences ▸ Placement. Runs in the background; one undo step.",
+  },
+  {
+    id: 'tools.place-polish', menu: 'Tools', group: 'auto', label: 'Polish placement', enabled: canEditBoard, run: () => placeCmd(true),
+    title: 'Improve the placement as it is, with small moves only: it keeps its arrangement. Runs in the background; one undo step.',
+  },
   {
     id: 'tools.autoroute', menu: 'Tools', group: 'auto', label: 'Autoroute', domId: 'autoroute-btn', enabled: canEditBoard, run: autorouteCmd,
     title: "Route the easy part of the board: a via for each SMD ground pad, then signal connections shortest first on the top layer (short bottom hops through vias where the top is blocked), then pours: VCC on top, GND on the bottom. What doesn't route stays an airwire. One undo step; DRC runs after.",

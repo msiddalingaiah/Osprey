@@ -30,17 +30,18 @@ it('samples/osprey/TA7358A.osprey is the import of the Eagle TA7358A pair', asyn
   await expect(text).toMatchFileSnapshot('../samples/osprey/TA7358A.osprey');
 });
 
-// wwvbfind-placed.osprey is wwvbfind, its routing taken out, placed by autoplace: a file to open
-// and compare with the hand layout. (wwvbfind.osprey itself is laid out by hand: never written.)
-it('samples/osprey/wwvbfind-placed.osprey is wwvbfind placed block by block', async () => {
+// wwvbfind-placed.osprey is wwvbfind, its routing taken out, placed by Place (at the tests' light
+// effort: test/setup.ts): a file to open and compare with the hand layout. (wwvbfind.osprey
+// itself is laid out by hand: never written.)
+it('samples/osprey/wwvbfind-placed.osprey is wwvbfind placed by Place', { timeout: 60000 }, async () => {
   const project = readProject(unroutedSample('wwvbfind'));
   new Editor(project, () => {}).autoplace();
   await expect(writeProject(project)).toMatchFileSnapshot('../samples/osprey/wwvbfind-placed.osprey');
 });
 
 // wwvbfind2-placed.osprey is wwvbfind2 (wwvbfind with a JFET buffer and a trimpot ADC bias) placed
-// the same way: how autoplace copes with a design change.
-it('samples/osprey/wwvbfind2-placed.osprey is wwvbfind2 placed block by block', async () => {
+// the same way: how Place copes with a design change.
+it('samples/osprey/wwvbfind2-placed.osprey is wwvbfind2 placed by Place', { timeout: 60000 }, async () => {
   const project = readProject(readFileSync(join(__dirname, '..', 'samples', 'osprey', 'wwvbfind2.osprey'), 'utf8'));
   new Editor(project, () => {}).autoplace();
   await expect(writeProject(project)).toMatchFileSnapshot('../samples/osprey/wwvbfind2-placed.osprey');

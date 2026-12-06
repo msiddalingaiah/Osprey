@@ -13,15 +13,22 @@ import { unroutedSample } from './unrouted';
 const problems = (p: ReturnType<typeof readProject>) => drc(p).violations.filter((v) => v.kind !== 'unrouted').map((v) => v.message);
 
 describe('autoroute', () => {
-  for (const name of ['wwvbfind', 'wwvbfind2-hand']) {
-    it(`routes all of ${name}, adding no DRC problems`, () => {
+  // wwvbfind's CLK only fits through a via in an SMD pad, which the router doesn't make (solder
+  // wicks down it in reflow): it is left for routing by hand.
+  for (const [name, left] of [['wwvbfind', ['CLK']], ['wwvbfind2-hand', []]] as const) {
+    it(`routes ${name}${left.length ? ` but ${left.join(', ')}` : ' in full'}, adding no DRC problems and no via on an SMD pad`, () => {
       const text = unroutedSample(name);
       const p = readProject(text);
       const before = problems(p);
       const editor = new Editor(p, () => {});
       const r = editor.autoroute();
-      expect(r.left).toEqual([]);
-      expect(drc(p).violations.filter((v) => v.kind === 'unrouted')).toEqual([]);
+      expect(r.left.map((a) => a.net)).toEqual(left);
+      expect(drc(p).violations.filter((v) => v.kind === 'unrouted').length).toBe(left.length);
+      const smdPads = footprintInfos(p).filter((f) => f.smd).flatMap((f) => f.pads.map((q) => q.box));
+      for (const v of p.nets.flatMap((n) => n.vias ?? [])) {
+        const gap = Math.min(...smdPads.map((b) => Math.hypot(Math.max(b.minX - v.at[0], 0, v.at[0] - b.maxX), Math.max(b.minY - v.at[1], 0, v.at[1] - b.maxY))));
+        expect(gap).toBeGreaterThanOrEqual(0.302 - 1e-6);
+      }
       // Whatever DRC finds was there before (placement), not made by the routes.
       expect(problems(p).filter((m) => !before.includes(m))).toEqual([]);
       expect(r.pours).toEqual(['VCC on top', 'GND on bottom']);
@@ -39,7 +46,8 @@ describe('autoroute', () => {
     const vias = p.nets.find((n) => n.name === 'GND')!.vias!;
     expect(vias).toHaveLength(smdGround);
     // Dogbones: each via's copper (0.604 mm across for a 0.35 mm drill) keeps 0.3 mm from every
-    // pad, room for a solder mask dam, so solder doesn't wick away and the iron's heat stays put.
+    // pad, room for a solder mask dam, so solder doesn't wick away and the iron's heat stays put;
+    // on a straight stub in line with its pad (tidy), where one fits.
     const pads = footprintInfos(p).flatMap((f) => f.pads.map((q) => q.box));
     for (const v of vias) {
       const gap = Math.min(...pads.map((b) => Math.hypot(Math.max(b.minX - v.at[0], 0, v.at[0] - b.maxX), Math.max(b.minY - v.at[1], 0, v.at[1] - b.maxY))));
@@ -85,7 +93,9 @@ describe('autoroute', () => {
     editor.autoroute();
     const once = writeProject(p);
     const again = editor.autoroute();
-    expect(again).toEqual({ routed: 0, left: [], groundVias: 0, pours: [] });
+    // (CLK is left both times: it fits only through a via in a pad.)
+    expect(again).toMatchObject({ routed: 0, groundVias: 0, pours: [] });
+    expect(again.left.map((a) => a.net)).toEqual(['CLK']);
     expect(writeProject(p)).toBe(once);
     // Nothing changed, so nothing to undo: the last step is still the first run.
     expect(editor.history.undoLabel).toBe('Autoroute');

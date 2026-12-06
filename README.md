@@ -130,8 +130,14 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   the top layer at the net's width (10 mil by default), with a short run (up to 8 mm) on the
   bottom through two vias where the top is blocked; then pours cover the board, the main supply
   (VCC) on top and ground on the bottom, and supply pads a pour can't reach are routed too.
-  Ground vias are dogbones: set 0.3 mm clear of every pad, on the part's outer side, so an
-  untented via neither wicks solder from the joint nor sinks the iron's heat into the plane.
+  Ground vias are dogbones: set 0.3 mm clear of every pad, so an untented via neither wicks
+  solder from the joint nor sinks the iron's heat into the plane, on a straight stub in line
+  with the pad and the same length from every pad edge: straight out from the part first, then
+  to either side; under the part only if Preferences ▸ Placement allows it (when nothing else
+  fits, or first). Where no straight stub fits, the via goes on the nearest clear spot around
+  the pad. No via goes on an SMD pad (solder would wick down it in reflow): signal vias keep
+  0.1 mm from every SMD pad, or at least off it where that is the only way through; a
+  connection that fits only through a via in a pad is left as an airwire.
   Routes go around obstacles and are checked against the design rules before they are added;
   nothing is ripped up, so what doesn't route stays an airwire to finish by hand. What is
   already routed stays as it is (route the tricky parts by hand first; running it again only
@@ -141,7 +147,29 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   outlines, board text, the board edge or each other to a clear spot next to their part, in
   one undo step. Labels already clear stay where they are, so hand placement is kept. A moved
   label is centred on its spot, reading left to right or bottom to top, nearer its own part
-  than any other. Place (by blocks) arranges labels after placing the parts.
+  than any other. A label left more than 2.5 mm from its part (its part moved without it) moves
+  back beside it. Place arranges labels after placing the parts.
+- **Tools ▸ Place parts** (board, also the Blocks panel's **Place**): places the board's unlocked
+  parts by optimisation, inside the board outline, in one undo step. A placement is scored the
+  way a designer judges one: short signal connections (pad to pad; oscillator nets count
+  double), few crossings, none running over another part, each decoupling cap's current loop
+  short (the IC's power pin to the cap, and the cap's ground back to the IC's ground pin), parts
+  lined up with their neighbours, connectors on an edge, every VCC pad reachable through the top
+  pour, and room for a tidy via beside every ground pad; parts keep the outline gap and the
+  placement rules' edge clearance. Simulated annealing searches it (six runs: one from the
+  placement as it is, the rest from random starts), and the best results are routed on a copy
+  to pick the one that routes shortest and cleanest (no unrouted connections, no via on a pad,
+  few detours). Locked parts stay put; a layout group moves and turns whole, copper and all;
+  a net whose pads are all on locked parts keeps its traces (a bus passed straight through, say)
+  and the parts keep clear of them; other traces on nets of moved parts are taken up. With no
+  outline, one is made (twice the parts' area, 2:1). It runs in the background (a worker), with
+  progress in the status bar, and takes a minute or two on a 20-part board. **Tools ▸ Polish
+  placement** does the same from the placement as it is, with small moves only: it improves a
+  placement without rearranging it.
+- **Placement preferences** (File ▸ Preferences ▸ Placement, kept in the browser): the least gap
+  between part outlines (0.38 mm), two-pin connectors with a ground pin placed ground pin down
+  (on), and ground vias under their part (never; or when nothing else fits; or first). Place,
+  Polish and Autoroute use them; the command line uses the defaults.
 - **Routing traces** (board): start on a pad, via or trace end and the route takes its net.
   Legs bend at 45°; changing layer adds a via. Corners snap to the grid, except that a grid line
   within half a step of a pad of the net moves onto the pad's row or column, so a pad off the
@@ -269,8 +297,8 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   starts a `power` block; in a large block, a cluster hanging off a named net (ADC) becomes a
   block inside it. Parts already in a block keep it and pull their neighbours in, so naming one
   IC's block and suggesting again fills it in. One undo step.
-  A part's block is its BLOCK attribute, so it is kept through Eagle export. Placement is to work
-  block by block. `test/bench-place.test.ts` measures Place against hand layouts: set
+  A part's block is its BLOCK attribute, so it is kept through Eagle export. Place weighs nets
+  inside a block named Oscillator double. `test/bench-place.test.ts` measures Place against hand layouts: set
   `OSPREY_BENCH_DIR` to a folder of imported, hand-placed boards and it scores each one placed
   by hand and by Place (wiring, crossings, board size, rows and columns by pad or centre, and
   connectors on the edge) and writes the table to
@@ -373,7 +401,7 @@ description, checked, turned into a schematic, placed, routed and given JLCPCB p
    pins (an MCU's) to nets by name. Descriptions place one whole
    with `subcircuit Regulator VIN=VBAT`. A block can keep its board layout too: its footprints
    and copper in a layout group (the Foodbeacon blocks, Lowside-driver and IF-amp, from their
-   routed boards). A copy brings the group along as one piece; autoplace moves and turns it
+   routed boards). A copy brings the group along as one piece; Place moves and turns it
    whole, copper and all, and autoroute routes around it. Next: placing stored blocks among
    the generated ones rather than to their right.
 2. **Library parts from a datasheet, a description or an existing library,** run by an
@@ -487,7 +515,7 @@ first step that finds an error.
 | `rules=<name.dru>` | load design rules from the user directory's `rules/`, or a file |
 | `copy=<Block>[,<PORT>=<net>…][,<part>.value=<v>…][,from=<file>][,at=<x>:<y>][,as=<name>]` | copy a subcircuit into the schematic (below) |
 | `connect=<part>.<pin>[,<part>.<pin>…],<net>` | wire bare pins to a net: a short labelled wire out of each (`U2.PA3` finds `PA3/EXTCLK`) |
-| `suggest`, `place`, `route`, `labels`, `lcsc` | Suggest blocks, Place, Autoroute, Arrange labels, LCSC Assign (from the user directory's `parts/`) |
+| `suggest`, `place`, `route`, `labels`, `lcsc` | Suggest blocks, Place parts (`place=polish`: Polish placement; `place=quick`: a fast first pass, two runs and no routing to choose), Autoroute, Arrange labels, LCSC Assign (from the user directory's `parts/`) |
 | `erc`, `drc` | the checks (DRC includes unrouted connections) |
 | `check` | ready to order: ERC, DRC, LCSC numbers, labels on copper or each other; changes nothing |
 | `cam[=<job.cam>]` | `x_CAM.zip`: the built-in job, or one from the user directory's `cam/` or a file |

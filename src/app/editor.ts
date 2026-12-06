@@ -20,7 +20,7 @@ import { addPour, defaultPourNet, setOutline, setPourNet, setPourProps, withCorn
 import { applyDru } from '../edit/rules';
 import { legalize, type LegalizeResult } from '../edit/legalize';
 import { Arrange } from '../edit/arrange';
-import { autoplace, type AutoplaceResult } from '../edit/autoplace';
+import { applyPlacement, autoplace, type AutoplaceOptions, type AutoplaceResult, type PlacementPlan } from '../edit/autoplace';
 import { autoroute, type AutorouteOptions, type AutorouteResult } from '../edit/autoroute';
 import { arrangeLabels, type ArrangeLabelsResult } from '../edit/labels';
 import type { PlacementRules } from '../model/placement';
@@ -167,15 +167,25 @@ export class Editor {
   }
 
   /**
-   * Place every unlocked board part block by block and fit the outline around them (autoplace),
+   * Place every unlocked board part (autoplace: optimised, the best results routed to choose),
    * then arrange their labels, as one undo step.
    */
-  autoplace(rules?: PlacementRules): AutoplaceResult {
-    return this.arrange('Place by blocks', (a) => {
-      const r = autoplace(a);
-      // The parts moved: move their names and values clear again.
-      arrangeLabels(this.project, a.tx, a.index);
+  autoplace(rules?: PlacementRules, opts?: AutoplaceOptions): AutoplaceResult {
+    return this.arrange('Place', (a) => {
+      const r = autoplace(a, opts);
+      // The parts moved: move their names and values clear again (a label moved can make room
+      // or a clash for another: until nothing moves, three passes at most).
+      for (let k = 0; k < 3 && arrangeLabels(this.project, a.tx, a.index).moved.length; k++);
       return r;
+    }, rules);
+  }
+
+  /** Apply a placement worked out elsewhere (computePlacement, in a worker), then arrange labels, as one undo step. */
+  applyPlacement(plan: PlacementPlan, rules?: PlacementRules): number {
+    return this.arrange('Place', (a) => {
+      const n = applyPlacement(a, plan);
+      for (let k = 0; k < 3 && arrangeLabels(this.project, a.tx, a.index).moved.length; k++);
+      return n;
     }, rules);
   }
 
