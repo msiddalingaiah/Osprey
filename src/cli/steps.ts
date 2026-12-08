@@ -269,11 +269,18 @@ export const STEPS: Record<string, Step> = {
   place: {
     id: 'tools.place',
     arg: '[polish|quick]',
-    help: "Place the board's unlocked parts: optimised, the best results routed to choose (place=polish: improve the placement as it is, small moves only; place=quick: a fast first pass)",
+    help: "Place the board's unlocked parts: optimised, the best results routed to choose (place=polish: improve the placement as it is, small moves only; place=quick: a fast first pass; place=seed:N or place=polish,seed:N: the layout the app reported for that seed)",
     run: (c) => {
       needBoard(c);
-      if (c.arg && c.arg !== 'polish' && c.arg !== 'quick') throw new UsageError(`place takes no argument, polish or quick, not "${c.arg}"`);
-      const r = c.editor.autoplace(undefined, c.arg === 'quick' ? QUICK_PLACE : { polish: c.arg === 'polish' });
+      const words = (c.arg ?? '').split(',').filter(Boolean);
+      let mode = '', seed: number | undefined;
+      for (const w of words) {
+        const m = /^seed:(\d+)$/.exec(w);
+        if (m) seed = Number(m[1]);
+        else if ((w === 'polish' || w === 'quick') && !mode) mode = w;
+        else throw new UsageError(`place takes polish, quick and seed:N, not "${c.arg}"`);
+      }
+      const r = c.editor.autoplace(undefined, { ...(mode === 'quick' ? QUICK_PLACE : { polish: mode === 'polish' }), ...(seed ? { seed } : {}) });
       const routed = r.routed ? `; routed: ${r.routed.length} mm, ${plural(r.routed.vias, 'via')}${r.routed.unrouted ? `, ${r.routed.unrouted} unrouted` : ''}` : '';
       return { summary: r.parts ? `Placed ${plural(r.parts, 'part')} on a ${r.width} × ${r.height} mm board${routed}` : 'No unlocked parts to place' };
     },

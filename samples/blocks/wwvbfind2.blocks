@@ -11,6 +11,11 @@ use ../osprey/wwvbfind2.osprey          # its library has every component used h
 supply VCC supply2/VCC
 supply GND supply2/GND
 
+# Placement hints: the signal path's stages in order along the board, and nets to keep short
+# (the JFET gates are high impedance, TANK is tuned, then the detector, ADC input and clock).
+flow: Preamp/Input -> Preamp/Amp, Preamp -> Preamp/Buffer -> MCU/ADC-bias -> MCU -> Oscillator -> Power
+short: Q1.G Q3.G SRC1 TANK DET ADC CLK
+
 block Power
 VCC    madhu/BERG-2
 C1     madhu/CAPACITOR-NP   10u   0805

@@ -32,7 +32,7 @@ const KEY_ORDER = [
   // collections
   'graphics', 'pins', 'pads', 'gates', 'variants', 'technologies', 'labels', 'segments', 'wires',
   'junctions', 'traces', 'vias', 'pours', 'classes', 'symbols', 'footprints', 'components',
-  'sheets', 'drawing', 'library', 'parts', 'nets', 'busses', 'schematic', 'board',
+  'sheets', 'drawing', 'flow', 'short', 'placement', 'library', 'parts', 'nets', 'busses', 'schematic', 'board',
   // passthrough always last
   'attrs', 'children', 'eagle',
 ];

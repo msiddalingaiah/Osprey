@@ -2,7 +2,8 @@
 // judges one, searched by simulated annealing, the best few routed to pick the winner.
 //
 // The cost (lower is better, in mm of signal airwire):
-//   length        pad-to-pad minimum spanning tree per signal net (oscillator nets count double)
+//   length        pad-to-pad minimum spanning tree per signal net (oscillator nets count double,
+//                 hinted short nets triple)
 //   crossings     pairs of signal airwires that cross
 //   over parts    signal airwires passing over another part's body (the router must go around)
 //   decoupling    each decoupling cap's current loop: the IC's power pin to the cap (through the
@@ -16,9 +17,16 @@
 //   overlap       legality: part outlines closer than the body gap, copper too close, parts off
 //                 the board or on holes, a connector turned against the rules; must end at zero
 //
+// Start: each run builds a layout from the connections (construct()): the most connected parts
+// first, a decoupling cap right after its IC at its supply pin, each part at the legal spot
+// nearest what it connects to; the board's placement hints put the signal path's stages in
+// order along it (board.placement: flow, short). The seed picks among near-best spots, so each
+// Place gives a new layout. Polish starts from the placement as it is instead.
+//
 // Search: simulated annealing over position (on a grid) and quarter-turn rotation, with shift,
-// nudge, turn and swap moves; one run from the placement as it is and the rest from random
-// starts (or, polishing, all from the placement as it is with small moves). The legal results
+// nudge, turn and swap moves, scored incrementally (only what involves the moved parts is
+// worked out again); cool and short-reached for a constructed start, so it refines rather than
+// scrambles it, and with small moves polishing. The legal results
 // are then routed (edit/autoroute.ts, on a copy) and ranked by the routed board: unrouted, DRC
 // problems and vias on SMD pads first, then trace length, vias and detours. If the best leaves
 // connections unrouted, the part at one end with fewer signal connections (a connector with
@@ -82,6 +90,8 @@ export interface AutoplaceOptions {
   progress?: (done: number, of: number, what: string) => void;
   /** Placement grid (mm, default 0.3175: an eighth of 0.1 in). */
   grid?: number;
+  /** Placement hints, instead of the board's own (board.placement). */
+  hints?: O.PlacementHints;
 }
 
 export interface AutoplaceResult {
@@ -142,6 +152,10 @@ export interface Breakdown {
 }
 
 const ROTS = [0, 90, 180, 270];
+/** Placement hints' weights: pull toward a flow stage's place (per mm), and a short net's weight. */
+const FLOW_PULL = 2, SHORT_WEIGHT = 3;
+/** Annealing a constructed start: cooler and with a shorter reach, to refine it, not scramble it. */
+const REFINE = { t0: 10, reach: 8 };
 const empty = (): Rect => ({ minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
 
 /** The search model: a board's units, their geometry, and the cost of placing them. */
@@ -439,57 +453,391 @@ class Model {
     return { length, crossings, throughPart, decoupling, misalignment, connectorEdge, plane, groundVia, overlap, total };
   }
 
+  // -------------------------------------------------------------------------
+  // Incremental scoring: a move changes one unit (two for a swap), so only the terms that
+  // involve it are worked out again. Gives the same totals as score() (up to rounding in the
+  // order of the sums); tested against it.
+
+  /** Signal nets with their pads in score()'s order (unit, then pad). */
+  private netPadIndex?: Map<string, [number, number][]>;
+  private netPads(): Map<string, [number, number][]> {
+    if (this.netPadIndex) return this.netPadIndex;
+    const m = new Map<string, [number, number][]>();
+    this.units.forEach((u, i) => {
+      // Any turn has the same pads in the same order.
+      u.shapes[0]!.pads.forEach((q, k) => {
+        if (!q.net || this.supply.has(q.net) || this.keptNets.has(q.net)) return;
+        (m.get(q.net) ?? m.set(q.net, []).get(q.net)!).push([i, k]);
+      });
+    });
+    return (this.netPadIndex = m);
+  }
+
+  /** A net's airwires (score()'s minimum spanning tree) over the given pads. */
+  private netTree(net: string, padsOf: (i: number) => Pad[]): NetTree {
+    const ps = this.netPads().get(net)!.map(([i, k]) => padsOf(i)[k]!);
+    const t: NetTree = { wires: [], ends: [], len: 0 };
+    if (ps.length < 2) return t;
+    const nw = this.netWeight.get(net) ?? 1;
+    const inTree = ps.map((_, k) => k === 0);
+    const dist = ps.map((q) => Math.hypot(q.x - ps[0]!.x, q.y - ps[0]!.y));
+    const from = ps.map(() => 0);
+    for (let k = 1; k < ps.length; k++) {
+      let bi = -1;
+      for (let j = 0; j < ps.length; j++) if (!inTree[j] && (bi < 0 || dist[j]! < dist[bi]!)) bi = j;
+      inTree[bi] = true;
+      t.len += nw * dist[bi]!;
+      const a = ps[from[bi]!]!, b = ps[bi]!;
+      t.wires.push([a.x, a.y, b.x, b.y]);
+      t.ends.push([a.unit!, b.unit!]);
+      for (let j = 0; j < ps.length; j++) {
+        if (inTree[j]) continue;
+        const d = Math.hypot(ps[j]!.x - b.x, ps[j]!.y - b.y);
+        if (d < dist[j]!) { dist[j] = d; from[j] = bi; }
+      }
+    }
+    return t;
+  }
+
+  /** How many of unit j's part boxes airwire w passes through (score()'s through-part rule). */
+  private hits(w: Seg, parts: Rect[]): number {
+    let n = 0;
+    for (const pb of parts) if (segBox(w, { minX: pb.minX + 0.15, minY: pb.minY + 0.15, maxX: pb.maxX - 0.15, maxY: pb.maxY - 0.15 })) n++;
+    return n;
+  }
+
+  /** Unit i's own legality cost (turn, edge, holes, kept copper), as in score(). */
+  private selfOverlap(i: number, r: number, pads: Pad[], parts: Rect[]): number {
+    const u = this.units[i]!;
+    if (u.fixed) return 0;
+    const o = this.outline;
+    const outside = (b: Rect, e: number) => Math.max(0, o.minX + e - b.minX) + Math.max(0, o.minY + e - b.minY)
+      + Math.max(0, b.maxX - (o.maxX - e)) + Math.max(0, b.maxY - (o.maxY - e));
+    const copperGap = this.rules.smdClearance + 0.04;
+    let v = 0;
+    if (!u.rots.includes(r)) v += 1;
+    for (const b of parts) v += outside(b, this.rules.edge);
+    for (const q of pads) {
+      v += outside(q.box, Math.min(this.rules.edge, 0.4));
+      for (const h of this.holes) v += penetration(q.box, h, 0.3);
+      if (!q.net || !this.keptNets.has(q.net)) for (const k of this.kept) if (!q.smd || k.layer !== 'bottom') v += penetration(q.box, k.box, copperGap);
+    }
+    for (const b of parts) for (const h of this.holes) v += penetration(b, h, this.rules.edge);
+    return v;
+  }
+
+  /** The overlap cost between units i and j, as in score(). */
+  private pairOverlap(i: number, j: number, c: Cache, pads: (k: number) => Pad[], parts: (k: number) => Rect[], box: (k: number) => Rect): number {
+    const u = this.units[i]!, w = this.units[j]!;
+    if (u.fixed && w.fixed) return 0;
+    if (u.smd && w.smd && u.bottom !== w.bottom) return 0;
+    let v = 0;
+    for (const a of parts(i)) for (const b of parts(j)) v += penetration(a, b, this.prefs.bodyGap);
+    if (penetration(box(i), box(j), 1) > 0) {
+      const cl = u.smd && w.smd ? this.rules.smdClearance + 0.04 : this.rules.clearance + 0.05;
+      for (const p of pads(i)) for (const q of pads(j)) v += penetration(p.box, q.box, cl);
+    }
+    void c;
+    return v;
+  }
+
+  /** Unit i's misalignment (score()'s rule) with the given geometry. */
+  private misalign(i: number, pads: (k: number) => Pad[], box: (k: number) => Rect): number {
+    const n = this.units.length;
+    const ctr = (k: number) => { const b = box(k); return { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }; };
+    const ci = ctr(i);
+    let best = 1;
+    const pi = [ci, ...pads(i)];
+    for (let j = 0; j < n && best > 0; j++) {
+      if (i === j) continue;
+      const cj = ctr(j);
+      if (Math.hypot(ci.x - cj.x, ci.y - cj.y) > 8) continue;
+      for (const p of pi) for (const q of [cj, ...pads(j)]) best = Math.min(best, Math.abs(p.x - q.x), Math.abs(p.y - q.y));
+    }
+    return best;
+  }
+
+  private connEdge(i: number, b: Rect): number {
+    const u = this.units[i]!, o = this.outline;
+    if (!u.connector || u.fixed) return 0;
+    return Math.max(0, Math.min(b.minX - o.minX, b.minY - o.minY, o.maxX - b.maxX, o.maxY - b.maxY) - this.rules.edge);
+  }
+
+  private decouplingOf(pads: (k: number) => Pad[], wires: Seg[]): number {
+    let decoupling = 0;
+    for (const d of this.decouple) {
+      const cp = pads(d.cap), ip = pads(d.ic);
+      const sup = cp.find((q) => q.name === d.pad)!, gnd = cp.find((q) => q.name === d.gnd)!;
+      let best = Infinity;
+      for (const p of ip) {
+        if (!d.icPads.includes(p.name)) continue;
+        const seg: Seg = [p.x, p.y, sup.x, sup.y];
+        let cuts = 0;
+        for (const w of wires) if (crosses(seg, w)) cuts++;
+        best = Math.min(best, Math.hypot(p.x - sup.x, p.y - sup.y) + 5 * cuts);
+      }
+      let back = 0;
+      if (d.icGnd.length) {
+        back = Infinity;
+        for (const q of ip) if (d.icGnd.includes(q.name)) back = Math.min(back, Math.hypot(q.x - gnd.x, q.y - gnd.y));
+      }
+      decoupling += best + Math.hypot(sup.x - gnd.x, sup.y - gnd.y) + back;
+    }
+    return decoupling;
+  }
+
+  private totalOf(b: Omit<Breakdown, 'total'>): Breakdown {
+    const total = W.length * b.length + W.crossing * b.crossings + W.throughPart * b.throughPart + W.decoupling * b.decoupling
+      + W.misalignment * b.misalignment + W.connectorEdge * b.connectorEdge + W.plane * b.plane + W.groundVia * b.groundVia + W.overlap * b.overlap;
+    return { ...b, total };
+  }
+
+  /** Everything score() works out for state s, kept for incremental moves. */
+  cacheOf(s: State): Cache {
+    const n = this.units.length;
+    const pads = this.units.map((_, i) => this.pads(s, i));
+    const parts = this.units.map((_, i) => this.boxes(s, i));
+    const boxes = parts.map(union);
+    const trees = new Map<string, NetTree>();
+    for (const net of this.netPads().keys()) trees.set(net, this.netTree(net, (i) => pads[i]!));
+    const wires: Seg[] = [], ends: [number, number][] = [];
+    let length = 0;
+    for (const t of trees.values()) { wires.push(...t.wires); ends.push(...t.ends); length += t.len; }
+    let crossings = 0;
+    for (let i = 0; i < wires.length; i++) for (let j = i + 1; j < wires.length; j++) if (crosses(wires[i]!, wires[j]!)) crossings++;
+    let throughPart = 0;
+    wires.forEach((w, k) => {
+      const [a, b] = ends[k]!;
+      for (let j = 0; j < n; j++) if (j !== a && j !== b) throughPart += this.hits(w, parts[j]!);
+    });
+    const self = new Float64Array(n), pair = new Float64Array(n * n);
+    let overlap = 0;
+    for (let i = 0; i < n; i++) {
+      self[i] = this.selfOverlap(i, s.r[i]!, pads[i]!, parts[i]!);
+      overlap += self[i]!;
+    }
+    const P = (k: number) => pads[k]!, B = (k: number) => parts[k]!, X = (k: number) => boxes[k]!;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const v = this.pairOverlap(i, j, undefined as unknown as Cache, P, B, X);
+      pair[i * n + j] = pair[j * n + i] = v;
+      overlap += v;
+    }
+    const misal = new Float64Array(n), edge = new Float64Array(n);
+    let misalignment = 0, connectorEdge = 0;
+    for (let i = 0; i < n; i++) {
+      misal[i] = this.misalign(i, P, X); misalignment += misal[i]!;
+      edge[i] = this.connEdge(i, boxes[i]!); connectorEdge += edge[i]!;
+    }
+    const decoupling = this.decouplingOf(P, wires);
+    const plane = this.vccNets.length ? this.planeIslands(pads, wires) : 0;
+    const groundVia = this.groundViaRoom(pads, boxes);
+    const score = this.totalOf({ length, crossings, throughPart, decoupling, misalignment, connectorEdge, plane, groundVia, overlap });
+    return { s: clone(s), pads, parts, boxes, trees, self, pair, misal, edge, score };
+  }
+
+  /**
+   * The score of state `nxt`, which differs from the cache's state only in units `moved`: the
+   * plane and ground-via counts are the cache's (cheap) unless `full`. Returns the change too,
+   * for commit().
+   */
+  moveScore(c: Cache, nxt: State, moved: number[], full: boolean): Move {
+    const n = this.units.length;
+    const C = new Set(moved);
+    const np = new Map<number, Pad[]>(), nb = new Map<number, Rect[]>(), nx = new Map<number, Rect>();
+    for (const i of moved) {
+      np.set(i, this.pads(nxt, i));
+      const b = this.boxes(nxt, i);
+      nb.set(i, b);
+      nx.set(i, union(b));
+    }
+    const P = (k: number) => np.get(k) ?? c.pads[k]!, B = (k: number) => nb.get(k) ?? c.parts[k]!, X = (k: number) => nx.get(k) ?? c.boxes[k]!;
+    const oB = (k: number) => c.parts[k]!;
+
+    // Airwires of the nets the moved units are on.
+    const nets = new Set<string>();
+    for (const i of moved) for (const q of this.units[i]!.shapes[0]!.pads) if (q.net && this.netPads().has(q.net)) nets.add(q.net);
+    const trees = new Map<string, NetTree>();
+    for (const net of nets) trees.set(net, this.netTree(net, P));
+    let length = c.score.length;
+    for (const net of nets) length += trees.get(net)!.len - c.trees.get(net)!.len;
+    const oldW: Seg[] = [], oldE: [number, number][] = [], newW: Seg[] = [], newE: [number, number][] = [];
+    const sameW: Seg[] = [], sameE: [number, number][] = [];
+    for (const [net, t] of c.trees) {
+      if (nets.has(net)) { oldW.push(...t.wires); oldE.push(...t.ends); } else { sameW.push(...t.wires); sameE.push(...t.ends); }
+    }
+    for (const t of trees.values()) { newW.push(...t.wires); newE.push(...t.ends); }
+
+    // Crossings: pairs that involve a changed airwire.
+    const crossCount = (ws: Seg[]) => {
+      let k = 0;
+      for (let i = 0; i < ws.length; i++) {
+        for (let j = i + 1; j < ws.length; j++) if (crosses(ws[i]!, ws[j]!)) k++;
+        for (const v of sameW) if (crosses(ws[i]!, v)) k++;
+      }
+      return k;
+    };
+    const crossings = c.score.crossings - crossCount(oldW) + crossCount(newW);
+
+    // Through parts: the changed airwires against every unit, the rest against the moved units.
+    const rows = (ws: Seg[], es: [number, number][], parts: (k: number) => Rect[]) => {
+      let k = 0;
+      ws.forEach((w, m) => {
+        const [a, b] = es[m]!;
+        for (let j = 0; j < n; j++) if (j !== a && j !== b) k += this.hits(w, parts(j));
+      });
+      return k;
+    };
+    let throughPart = c.score.throughPart - rows(oldW, oldE, oB) + rows(newW, newE, B);
+    sameW.forEach((w, m) => {
+      const [a, b] = sameE[m]!;
+      for (const j of moved) if (j !== a && j !== b) throughPart += this.hits(w, B(j)) - this.hits(w, oB(j));
+    });
+
+    // Overlap: the moved units' own terms and every pair with a moved unit.
+    let overlap = c.score.overlap;
+    const self = new Map<number, number>();
+    for (const i of moved) {
+      const v = this.selfOverlap(i, nxt.r[i]!, P(i), B(i));
+      self.set(i, v);
+      overlap += v - c.self[i]!;
+    }
+    const pairs: [number, number, number][] = [];
+    for (const i of moved) for (let j = 0; j < n; j++) {
+      if (j === i || (C.has(j) && j < i)) continue;
+      const v = this.pairOverlap(i, j, c, P, B, X);
+      pairs.push([i, j, v]);
+      overlap += v - c.pair[i * n + j]!;
+    }
+
+    // Misalignment: the moved units and their neighbours, old and new.
+    const near = new Set<number>(moved);
+    for (const i of moved) {
+      for (const b of [c.boxes[i]!, X(i)]) {
+        const cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
+        for (let j = 0; j < n; j++) {
+          const o = c.boxes[j]!;
+          if (Math.hypot((o.minX + o.maxX) / 2 - cx, (o.minY + o.maxY) / 2 - cy) <= 8) near.add(j);
+        }
+      }
+    }
+    let misalignment = c.score.misalignment;
+    const misal = new Map<number, number>();
+    for (const j of near) {
+      const v = this.misalign(j, P, X);
+      misal.set(j, v);
+      misalignment += v - c.misal[j]!;
+    }
+    let connectorEdge = c.score.connectorEdge;
+    const edge = new Map<number, number>();
+    for (const i of moved) {
+      const v = this.connEdge(i, X(i));
+      edge.set(i, v);
+      connectorEdge += v - c.edge[i]!;
+    }
+
+    const allW = [...sameW, ...newW];
+    const decoupling = this.decouplingOf(P, allW);
+    let plane = c.score.plane, groundVia = c.score.groundVia;
+    if (full) {
+      const pads = this.units.map((_, k) => P(k));
+      plane = this.vccNets.length ? this.planeIslands(pads, allW) : 0;
+      groundVia = this.groundViaRoom(pads, this.units.map((_, k) => X(k)));
+    }
+    const score = this.totalOf({ length, crossings, throughPart, decoupling, misalignment, connectorEdge, plane, groundVia, overlap });
+    return { moved, nxt, np, nb, nx, trees, self, pairs, misal, edge, score, full, wires: allW };
+  }
+
+  /** A cheap move (moveScore without full) with its plane and ground-via counts worked out. */
+  completeMove(c: Cache, m: Move): Move {
+    if (m.full) return m;
+    const pads = this.units.map((_, k) => m.np.get(k) ?? c.pads[k]!);
+    const plane = this.vccNets.length ? this.planeIslands(pads, m.wires) : 0;
+    const groundVia = this.groundViaRoom(pads, this.units.map((_, k) => m.nx.get(k) ?? c.boxes[k]!));
+    const { total: _t, ...rest } = m.score;
+    void _t;
+    return { ...m, score: this.totalOf({ ...rest, plane, groundVia }), full: true };
+  }
+
+  /** Make a move (from moveScore with full) the cache's state. */
+  commit(c: Cache, m: Move): void {
+    const n = this.units.length;
+    c.s = clone(m.nxt);
+    for (const i of m.moved) { c.pads[i] = m.np.get(i)!; c.parts[i] = m.nb.get(i)!; c.boxes[i] = m.nx.get(i)!; }
+    for (const [net, t] of m.trees) c.trees.set(net, t);
+    for (const [i, v] of m.self) c.self[i] = v;
+    for (const [i, j, v] of m.pairs) c.pair[i * n + j] = c.pair[j * n + i] = v;
+    for (const [i, v] of m.misal) c.misal[i] = v;
+    for (const [i, v] of m.edge) c.edge[i] = v;
+    c.score = m.score;
+  }
+
   /** VCC SMD pads the top pour can't reach from the first fixed VCC pad, airwires as walls (a 0.25 mm grid flood). */
   private planeIslands(allPads: Pad[][], wires: Seg[]): number {
+    // The same flood as ever, without allocation: the fixed walls (holes, kept copper) are
+    // worked out once, and the buffers are reused.
     const G = 0.25, o = this.outline;
     const Wd = Math.ceil((o.maxX - o.minX) / G), H = Math.ceil((o.maxY - o.minY) / G);
-    const wall = new Uint8Array(Wd * H);
-    const cell = (x: number, y: number) => [Math.floor((x - o.minX) / G), Math.floor((y - o.minY) / G)] as const;
-    const fill = (b: Rect, grow: number) => {
-      const [x0, y0] = cell(b.minX - grow, b.minY - grow), [x1, y1] = cell(b.maxX + grow, b.maxY + grow);
-      for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(Wd - 1, x1); x++) wall[y * Wd + x] = 1;
-    };
     const iso = 0.254;
-    for (const h of this.holes) fill(h, iso);
-    for (const k of this.kept) if (k.layer !== 'bottom') fill(k.box, iso);
-    const vcc = new Set(this.vccNets);
-    for (const ps of allPads) for (const q of ps) if (!q.net || !vcc.has(q.net)) fill(q.box, iso);
+    let pb = this.planeBuf;
+    if (!pb || pb.Wd !== Wd || pb.H !== H) {
+      const base = new Uint8Array(Wd * H);
+      this.planeBuf = pb = { Wd, H, base, wall: new Uint8Array(Wd * H), seen: new Uint8Array(Wd * H), stack: new Int32Array(Wd * H) };
+      for (const h of this.holes) this.fillCells(base, Wd, H, h.minX - iso, h.minY - iso, h.maxX + iso, h.maxY + iso);
+      for (const k of this.kept) if (k.layer !== 'bottom') this.fillCells(base, Wd, H, k.box.minX - iso, k.box.minY - iso, k.box.maxX + iso, k.box.maxY + iso);
+    }
+    const { wall, seen, stack } = pb;
+    wall.set(pb.base);
+    const vcc = this.vccSet ??= new Set(this.vccNets);
+    for (const ps of allPads) for (const q of ps) if (!q.net || !vcc.has(q.net)) this.fillCells(wall, Wd, H, q.box.minX - iso, q.box.minY - iso, q.box.maxX + iso, q.box.maxY + iso);
     const half = (0.254 * 3) / 2;
     for (const [x1, y1, x2, y2] of wires) {
       const k = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / (G / 2)));
       for (let j = 0; j <= k; j++) {
         const x = x1 + ((x2 - x1) * j) / k, y = y1 + ((y2 - y1) * j) / k;
-        fill({ minX: x, minY: y, maxX: x, maxY: y }, half);
+        this.fillCells(wall, Wd, H, x - half, y - half, x + half, y + half);
       }
     }
-    const seen = new Uint8Array(Wd * H);
-    const stack: number[] = [];
-    const around = (q: Pad, f: (k: number) => boolean) => {
-      const [x0, y0] = cell(q.box.minX - G, q.box.minY - G), [x1, y1] = cell(q.box.maxX + G, q.box.maxY + G);
-      for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(Wd - 1, x1); x++) if (f(y * Wd + x)) return true;
-      return false;
-    };
-    const vccPads: Pad[] = [];
-    let first: Pad | undefined;
-    allPads.forEach((ps, i) => ps.forEach((q) => {
-      if (!q.net || !vcc.has(q.net)) return;
-      vccPads.push(q);
+    seen.fill(0);
+    let sp = 0;
+    const cx = (x: number) => Math.floor((x - o.minX) / G), cy = (y: number) => Math.floor((y - o.minY) / G);
+    let first: Pad | undefined, firstAny: Pad | undefined;
+    allPads.forEach((ps, i) => { for (const q of ps) {
+      if (!q.net || !vcc.has(q.net)) continue;
+      firstAny ??= q;
       if (!first && this.units[i]!.fixed) first = q;
-    }));
-    first ??= vccPads[0];
+    } });
+    first ??= firstAny;
     if (!first) return 0;
-    around(first, (k) => { if (!wall[k] && !seen[k]) { seen[k] = 1; stack.push(k); } return false; });
-    while (stack.length) {
-      const k = stack.pop()!, x = k % Wd, y = (k - x) / Wd;
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
-        if (nx < 0 || ny < 0 || nx >= Wd || ny >= H) continue;
-        const m = ny * Wd + nx;
-        if (wall[m] || seen[m]) continue;
-        seen[m] = 1;
-        stack.push(m);
-      }
+    {
+      const x0 = Math.max(0, cx(first.box.minX - G)), y0 = Math.max(0, cy(first.box.minY - G));
+      const x1 = Math.min(Wd - 1, cx(first.box.maxX + G)), y1 = Math.min(H - 1, cy(first.box.maxY + G));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = y * Wd + x; if (!wall[k] && !seen[k]) { seen[k] = 1; stack[sp++] = k; } }
     }
-    return vccPads.filter((q) => q !== first && q.smd && !around(q, (k) => !!seen[k])).length;
+    while (sp) {
+      const k = stack[--sp]!, x = k % Wd, y = (k - x) / Wd;
+      if (x + 1 < Wd) { const m = k + 1; if (!wall[m] && !seen[m]) { seen[m] = 1; stack[sp++] = m; } }
+      if (x > 0) { const m = k - 1; if (!wall[m] && !seen[m]) { seen[m] = 1; stack[sp++] = m; } }
+      if (y + 1 < H) { const m = k + Wd; if (!wall[m] && !seen[m]) { seen[m] = 1; stack[sp++] = m; } }
+      if (y > 0) { const m = k - Wd; if (!wall[m] && !seen[m]) { seen[m] = 1; stack[sp++] = m; } }
+    }
+    let lost = 0;
+    for (const ps of allPads) for (const q of ps) {
+      if (!q.net || !vcc.has(q.net) || q === first || !q.smd) continue;
+      const x0 = Math.max(0, cx(q.box.minX - G)), y0 = Math.max(0, cy(q.box.minY - G));
+      const x1 = Math.min(Wd - 1, cx(q.box.maxX + G)), y1 = Math.min(H - 1, cy(q.box.maxY + G));
+      let reached = false;
+      for (let y = y0; y <= y1 && !reached; y++) for (let x = x0; x <= x1; x++) if (seen[y * Wd + x]) { reached = true; break; }
+      if (!reached) lost++;
+    }
+    return lost;
+  }
+  private planeBuf?: { Wd: number; H: number; base: Uint8Array; wall: Uint8Array; seen: Uint8Array; stack: Int32Array };
+  private vccSet?: Set<string>;
+  private fillCells(a: Uint8Array, Wd: number, H: number, minX: number, minY: number, maxX: number, maxY: number): void {
+    const G = 0.25, o = this.outline;
+    const x0 = Math.max(0, Math.floor((minX - o.minX) / G)), y0 = Math.max(0, Math.floor((minY - o.minY) / G));
+    const x1 = Math.min(Wd - 1, Math.floor((maxX - o.minX) / G)), y1 = Math.min(H - 1, Math.floor((maxY - o.minY) / G));
+    for (let y = y0; y <= y1; y++) { const r = y * Wd; for (let x = x0; x <= x1; x++) a[r + x] = 1; }
   }
 
   /** Ground SMD pads with no room for a tidy via: a straight stub off the pad (outward or sideways; inward too if allowed). */
@@ -525,22 +873,23 @@ class Model {
   anneal(start: State, moves: number, rng: () => number, polish: boolean, tick?: (fraction: number) => void): { state: State; score: Breakdown } {
     const g = this.grid;
     const movable = this.units.map((u, i) => (u.fixed ? -1 : i)).filter((i) => i >= 0);
-    let cur = clone(start);
-    this.units.forEach((u, i) => { if (!u.fixed && !u.rots.includes(cur.r[i]!)) cur.r[i] = u.rots[0]!; });
-    let curS = this.score(cur);
-    let best = clone(cur), bestS = curS;
+    const s0 = clone(start);
+    this.units.forEach((u, i) => { if (!u.fixed && !u.rots.includes(s0.r[i]!)) s0.r[i] = u.rots[0]!; });
+    // Moves are scored incrementally: only what involves the moved units is worked out again.
+    const cache = this.cacheOf(s0);
+    let curS = cache.score;
+    let best = clone(cache.s), bestS = curS;
     if (!movable.length) return { state: best, score: bestS };
-    const o = this.outline;
-    const span = Math.max(o.maxX - o.minX, o.maxY - o.minY);
-    const T0 = polish ? 2 : Math.max(5, curS.total * 0.05), T1 = 0.05;
+    const T0 = polish ? 2 : REFINE.t0, T1 = 0.05;
     const every = Math.max(1, Math.floor(moves / 50));
     for (let it = 0; it < moves; it++) {
       const t = it / moves;
       if (tick && it % every === 0) tick(t);
       const T = T0 * Math.pow(T1 / T0, t);
-      const reach = Math.max(g, (polish ? 2.5 : span * 0.5) * (1 - t));
-      const nxt = clone(cur);
+      const reach = Math.max(g, (polish ? 2.5 : REFINE.reach) * (1 - t));
+      const nxt = clone(cache.s);
       const i = movable[Math.floor(rng() * movable.length)]!;
+      const moved = [i];
       const m = rng();
       if (m < 0.55) {
         nxt.x[i] = snap(nxt.x[i]! + (rng() * 2 - 1) * reach, g);
@@ -557,24 +906,26 @@ class Model {
         if (j === i) continue;
         [nxt.x[i], nxt.x[j]] = [nxt.x[j]!, nxt.x[i]!];
         [nxt.y[i], nxt.y[j]] = [nxt.y[j]!, nxt.y[i]!];
+        moved.push(j);
       }
       // Cheap score first; the plane and ground-via checks only for a move that is taken anyway.
       const u = rng();
       const take = (d: number) => d <= 0 || u < Math.exp(-d / T);
-      if (!take(this.score(nxt, true, curS).total - curS.total)) continue;
-      const s = this.score(nxt);
+      const cheap = this.moveScore(cache, nxt, moved, false);
+      if (!take(cheap.score.total - curS.total)) continue;
+      const mv = this.completeMove(cache, cheap);
+      const s = mv.score;
       if (!take(s.total - curS.total)) continue;
-      cur = nxt;
+      this.commit(cache, mv);
       curS = s;
       const legal = s.overlap < 1e-6, bestLegal = bestS.overlap < 1e-6;
       if ((legal && (!bestLegal || s.total < bestS.total)) || (!bestLegal && s.total < bestS.total)) {
-        best = clone(cur);
+        best = clone(cache.s);
         bestS = s;
       }
     }
     return { state: best, score: bestS };
   }
-
   /**
    * Clear what is still illegal (overlaps, parts off the board) with greedy moves: for each unit
    * in trouble, the nearby spot and turn that cost least, until nothing is illegal or nothing
@@ -633,14 +984,128 @@ class Model {
     return out;
   }
 
-  scatter(base: State, rng: () => number): State {
-    const s = clone(base), o = this.outline, g = this.grid;
-    this.units.forEach((u, i) => {
-      if (u.fixed) return;
-      s.x[i] = snap(o.minX + 3 + rng() * Math.max(0, o.maxX - o.minX - 6), g);
-      s.y[i] = snap(o.minY + 3 + rng() * Math.max(0, o.maxY - o.minY - 6), g);
-      s.r[i] = u.rots[Math.floor(rng() * u.rots.length)]!;
+  /** Flow stage of each unit (-1: none) and the number of stages, from hints. */
+  flowStage: number[] = [];
+  flowStages = 0;
+
+  /** Take placement hints: short nets weigh more; flow stages for construct(). */
+  useHints(h: O.PlacementHints): void {
+    for (const tok of h.short ?? []) {
+      let net: string | undefined = this.project.nets.find((n) => n.name === tok)?.name;
+      const pin = /^([^.]+)\.(.+)$/.exec(tok);
+      if (!net && pin) {
+        net = this.project.nets.find((n) => (n.segments ?? []).some((sg) => (sg.pins ?? []).some((q) => q.part === pin[1] && q.pin === pin[2])))?.name;
+      }
+      if (net && !this.supply.has(net)) this.netWeight.set(net, Math.max(this.netWeight.get(net) ?? 1, SHORT_WEIGHT));
+    }
+    const flow = h.flow ?? [];
+    this.flowStages = flow.length;
+    const attr = new Map(this.project.parts.map((p) => [p.name, p.attributes?.BLOCK ?? ''] as const));
+    this.flowStage = this.units.map((u) => {
+      const b = attr.get(u.parts[0]!) ?? '';
+      let best = -1, len = -1;
+      flow.forEach((stage, k) => { for (const name of stage) if ((b === name || b.startsWith(name + '/')) && name.length > len) { best = k; len = name.length; } });
+      return best;
     });
+  }
+
+  /**
+   * A starting placement built from the connections, for annealing to refine: units go one at
+   * a time, the most connected first (ICs before their satellites), each to the legal spot and
+   * turn nearest what it connects to among the units already down (its decoupling cap right at
+   * its supply pin). `rng` shuffles ties and picks among the near-best spots, so seeds differ.
+   */
+  construct(base: State, rng: () => number): State {
+    const s = clone(base), n = this.units.length, o = this.outline, g = this.grid;
+    const placed = this.units.map((u) => u.fixed);
+    // Signal connections between units: nets shared.
+    const netsOf = this.units.map((u) => new Set(u.shapes[0]!.pads.filter((q) => q.net && this.netPads().has(q.net)).map((q) => q.net!)));
+    const degree = this.units.map((_, i) => {
+      let d = 0;
+      for (const net of netsOf[i]!) d += this.netPads().get(net)!.filter(([j]) => j !== i).length;
+      return d;
+    });
+    const capOf = new Map(this.decouple.map((d) => [d.cap, d] as const));
+    const size = this.units.map((u) => u.shapes[0]!.pads.length);
+    // Order: big, well-connected units first; a decoupling cap right after its IC.
+    const order = this.units.map((_, i) => i).filter((i) => !placed[i] && !capOf.has(i))
+      .map((i) => ({ i, k: size[i]! * 2 + degree[i]! + rng() * 0.5 })).sort((a, b) => b.k - a.k).map((x) => x.i);
+    const seq: number[] = [];
+    for (const i of order) {
+      seq.push(i);
+      for (const d of this.decouple) if (d.ic === i && !placed[d.cap]) seq.push(d.cap);
+    }
+    for (const d of this.decouple) if (!seq.includes(d.cap) && !placed[d.cap]) seq.push(d.cap);
+    const padsOf = (i: number) => this.pads(s, i);
+    const partsOf = (i: number) => this.boxes(s, i);
+    const boxOf = (i: number) => union(this.boxes(s, i));
+    const step = Math.max(g, 0.635);
+    // The signal path runs along the board's long side, one way or the other.
+    const horiz = o.maxX - o.minX >= o.maxY - o.minY, flip = rng() < 0.5;
+    for (const i of seq) {
+      const u = this.units[i]!;
+      const cands: { x: number; y: number; r: number; c: number }[] = [];
+      const dec = capOf.get(i);
+      for (const r of u.rots) {
+        const sh = u.shapes[r]!;
+        // Reference positions that keep the unit on the board.
+        const bx = sh.box;
+        const x0 = o.minX - bx.minX + this.rules.edge, x1 = o.maxX - bx.maxX - this.rules.edge;
+        const y0 = o.minY - bx.minY + this.rules.edge, y1 = o.maxY - bx.maxY - this.rules.edge;
+        for (let y = y0; y <= y1 + 1e-9; y += step) for (let x = x0; x <= x1 + 1e-9; x += step) {
+          s.x[i] = snap(x, g); s.y[i] = snap(y, g); s.r[i] = r;
+          const pi = padsOf(i), bi = partsOf(i), xi = union(bi);
+          // Legal against what is down already (and the board's own rules).
+          let bad = this.selfOverlap(i, r, pi, bi);
+          if (bad > 1e-9) continue;
+          for (let j = 0; j < n && bad <= 1e-9; j++) if (j !== i && placed[j]) bad += this.pairOverlap(i, j, undefined as unknown as Cache, (k) => (k === i ? pi : padsOf(k)), (k) => (k === i ? bi : partsOf(k)), (k) => (k === i ? xi : boxOf(k)));
+          if (bad > 1e-9) continue;
+          // Cost: each net's pad to the nearest placed pad on it.
+          let c = 0, linked = false;
+          for (const q of pi) {
+            if (!q.net || !netsOf[i]!.has(q.net)) continue;
+            let best = Infinity;
+            for (const [j, k] of this.netPads().get(q.net)!) {
+              if (j === i || !placed[j]) continue;
+              const p = padsOf(j)[k]!;
+              best = Math.min(best, Math.hypot(p.x - q.x, p.y - q.y));
+            }
+            if (best < Infinity) { c += (this.netWeight.get(q.net) ?? 1) * best; linked = true; }
+          }
+          if (dec && placed[dec.ic]) {
+            const sup = pi.find((q) => q.name === dec.pad)!;
+            const ip = padsOf(dec.ic).filter((q) => dec.icPads.includes(q.name));
+            c += 3 * Math.min(...ip.map((q) => Math.hypot(q.x - sup.x, q.y - sup.y)));
+            linked = true;
+          }
+          if (u.connector) c += 6 * this.connEdge(i, xi);
+          // Its flow stage's place along the board.
+          if (this.flowStages && this.flowStage[i]! >= 0) {
+            const k = flip ? this.flowStages - 1 - this.flowStage[i]! : this.flowStage[i]!;
+            const along = horiz ? (xi.minX + xi.maxX) / 2 : (xi.minY + xi.maxY) / 2;
+            const lo = horiz ? o.minX : o.minY, len = horiz ? o.maxX - o.minX : o.maxY - o.minY;
+            c += FLOW_PULL * Math.abs(along - (lo + ((k + 0.5) / this.flowStages) * len));
+          }
+          // Nothing to connect to yet: near the middle, so it has room for what follows.
+          if (!linked) c += 0.2 * Math.hypot((xi.minX + xi.maxX) / 2 - (o.minX + o.maxX) / 2, (xi.minY + xi.maxY) / 2 - (o.minY + o.maxY) / 2);
+          cands.push({ x: s.x[i]!, y: s.y[i]!, r, c });
+        }
+      }
+      if (!cands.length) {
+        // No legal spot: anywhere on the board, for the annealer and repair to sort out.
+        s.x[i] = snap(o.minX + 3 + rng() * Math.max(0, o.maxX - o.minX - 6), g);
+        s.y[i] = snap(o.minY + 3 + rng() * Math.max(0, o.maxY - o.minY - 6), g);
+        s.r[i] = u.rots[0]!;
+      } else {
+        cands.sort((a, b) => a.c - b.c);
+        // One of the near-best (within 15% or 1 mm), at random: different seeds, different layouts.
+        const lim = cands[0]!.c * 1.15 + 1;
+        const near = cands.filter((q) => q.c <= lim).slice(0, 12);
+        const pick = near[Math.floor(rng() * near.length)]!;
+        s.x[i] = pick.x; s.y[i] = pick.y; s.r[i] = pick.r;
+      }
+      placed[i] = true;
+    }
     return s;
   }
 
@@ -743,6 +1208,8 @@ function setUp(project: O.Project, rules: PlacementRules, opts: AutoplaceOptions
   if (!project.board) return undefined;
   const prefs = opts.prefs ?? DEFAULT_PLACE_PREFS;
   const model = new Model(project, rules, prefs, opts.grid ?? 0.3175);
+  const hints = opts.hints ?? project.board.placement;
+  if (hints) model.useHints(hints);
   const movable = model.units.filter((u) => !u.fixed);
   if (!movable.length) return undefined;
   const runs = Math.max(1, opts.runs ?? PLACE_EFFORT.runs);
@@ -756,15 +1223,17 @@ export function placementRuns(project: O.Project, rules: PlacementRules = DEFAUL
 }
 
 /**
- * Annealing run `k` (from 0): the first from the placement as it is, the rest from random
- * starts (all from it when polishing), each with its own seed, so runs can go in any order or
+ * Annealing run `k` (from 0): from a start built from the connections (from the placement
+ * as it is when polishing), each with its own seed, so runs can go in any order or
  * at once (in workers) and give the same results. `tick` hears the fraction done.
  */
 export function annealRun(project: O.Project, rules: PlacementRules, opts: AutoplaceOptions, k: number, tick?: (fraction: number) => void): AnnealResult | undefined {
   const u = setUp(project, rules, opts);
   if (!u) return undefined;
   const rng = seeded((opts.seed ?? 1) * 1000003 + k * 7919);
-  const s0 = opts.polish || k === 0 ? u.model.start : u.model.scatter(u.model.start, rng);
+  // Place starts every run from a layout built from the connections (construct()), different
+  // for each seed, so placing again gives a new layout; Polish works on the placement as it is.
+  const s0 = opts.polish ? u.model.start : u.model.construct(u.model.start, rng);
   let r = u.model.anneal(s0, u.moves, rng, !!opts.polish, tick);
   if (r.score.overlap > 1e-6) r = u.model.repair(r.state, r.score);
   tick?.(1);
@@ -998,6 +1467,27 @@ export function routedChecks(project: O.Project, kept: Set<string> = new Set()):
 
 type Seg = [number, number, number, number];
 
+interface NetTree { wires: Seg[]; ends: [number, number][]; len: number }
+/** A state with its geometry and score terms, for incremental scoring (Model.cacheOf). */
+interface Cache {
+  s: State;
+  pads: Pad[][]; parts: Rect[][]; boxes: Rect[];
+  trees: Map<string, NetTree>;
+  self: Float64Array; pair: Float64Array; misal: Float64Array; edge: Float64Array;
+  score: Breakdown;
+}
+/** A move's new geometry and terms (Model.moveScore), until committed. */
+interface Move {
+  moved: number[]; nxt: State;
+  np: Map<number, Pad[]>; nb: Map<number, Rect[]>; nx: Map<number, Rect>;
+  trees: Map<string, NetTree>;
+  self: Map<number, number>; pairs: [number, number, number][];
+  misal: Map<number, number>; edge: Map<number, number>;
+  score: Breakdown; full: boolean;
+  /** Every airwire after the move. */
+  wires: Seg[];
+}
+
 function turn(x: number, y: number, q: number): { x: number; y: number } {
   let a = x, b = y;
   for (let k = 0; k < q; k++) [a, b] = [-b, a];
@@ -1055,4 +1545,9 @@ function seeded(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** For tests: the search model of a board (undefined without a board or parts to move). */
+export function placementModel(project: O.Project, rules: PlacementRules = DEFAULT_PLACEMENT_RULES, opts: AutoplaceOptions = {}) {
+  return setUp(project, rules, opts)?.model;
 }

@@ -13,6 +13,8 @@
 //                                     part.pin, or part.gate.pin when the part has gates
 //   GND: R1.1 IN.1                    pins on a supply net
 //   nc: U1.PA2                        pins left unconnected on purpose
+//   flow: Input -> Amp, Bias -> MCU   placement hint: the signal path's stages (blocks) in order
+//   short: Q1.G TANK                  placement hint: nets (or part pins) to keep short
 //   subcircuit Regulator VIN=VBAT C2.value=10u [from=x.osprey]
 //                                     a stored block (the user directory's subcircuits/), copied as
 //                                     drawn; its ports join the nets named, values as given
@@ -69,6 +71,8 @@ export interface Description {
   nets: DNet[];
   nc: { ref: string; line: number }[];
   subcircuits: DSub[];
+  /** Placement hints (flow: and short: lines), for the board. */
+  placement?: O.PlacementHints;
 }
 
 export function parseDescription(text: string): { description: Description; problems: Problem[] } {
@@ -95,6 +99,15 @@ export function parseDescription(text: string): { description: Description; prob
       block = words.slice(1).join(' ').split('/').map((x) => x.trim()).filter(Boolean).join('/');
       if (!block) err(line, 'block needs a name');
       else if (!d.blocks.includes(block)) d.blocks.push(block);
+    } else if (kw === 'flow:' || kw.startsWith('flow:')) {
+      const body = s.slice(s.indexOf(':') + 1).trim();
+      const stages = body.split('->').map((st) => st.split(',').map((b) => b.trim().split('/').map((x) => x.trim()).filter(Boolean).join('/')).filter(Boolean));
+      if (stages.length < 2 || stages.some((st) => !st.length)) err(line, 'flow needs two or more stages: flow: Input -> Amp, Bias -> MCU');
+      else (d.placement ??= {}).flow = stages;
+    } else if (kw === 'short:' || kw.startsWith('short:')) {
+      const refs = s.slice(s.indexOf(':') + 1).trim().split(/\s+/).filter(Boolean);
+      if (!refs.length) err(line, 'short needs nets or pins: short: Q1.G TANK');
+      else ((d.placement ??= {}).short ??= []).push(...refs);
     } else if (kw === 'subcircuit') {
       if (!words[1]) err(line, 'subcircuit needs a block: subcircuit Regulator VIN=VBAT');
       else if (!block) err(line, `subcircuit ${words[1]} comes before any block`);
@@ -189,6 +202,8 @@ export interface Resolved {
   parts: RPart[];
   nets: RNet[];
   supplies: Map<string, { component: O.Component; source: O.Library }>;
+  /** Placement hints, for the board. */
+  placement?: O.PlacementHints;
 }
 
 const key = (r: O.PinRef) => `${r.part}.${r.gate}.${r.pin}`;
@@ -400,6 +415,17 @@ export function resolveDescription(d: Description, sources: Source[], fallbackNa
     if (!n.supply && n.pins.length === 1) warn('single-pin', `Net ${n.named ? n.name : `with ${n.pins[0]!.part}.${n.pins[0]!.pin}`} has only one pin`);
   }
 
+  // Placement hints name blocks, nets and pins that exist.
+  for (const st of d.placement?.flow ?? []) for (const b of st) {
+    if (!d.blocks.some((x) => x === b || x.startsWith(b + '/'))) warn('hint', `flow: no block ${b}`);
+  }
+  for (const ref of d.placement?.short ?? []) {
+    const dot = ref.indexOf('.');
+    const isNet = [...nets.values()].some((n) => n.named && n.name === ref);
+    const isPin = dot > 0 && parts.some((q) => q.part.name === ref.slice(0, dot));
+    if (!isNet && !isPin) warn('hint', `short: ${ref} is neither a net nor a part's pin`);
+  }
+
   if (problems.some((p) => p.severity === 'error')) return { problems };
   // Unnamed nets get Eagle's N$1, N$2… (numbers no named net uses).
   const taken = new Set([...nets.values()].filter((n) => n.named).map((n) => n.name));
@@ -410,7 +436,7 @@ export function resolveDescription(d: Description, sources: Source[], fallbackNa
     n.name = `N$${next++}`;
   }
   return {
-    resolved: { name: d.name || fallbackName, blocks: d.blocks, parts, ...(subs.length ? { subcircuits: subs } : {}), nets: [...nets.values()].filter((n) => n.pins.length), supplies },
+    resolved: { name: d.name || fallbackName, blocks: d.blocks, parts, ...(subs.length ? { subcircuits: subs } : {}), nets: [...nets.values()].filter((n) => n.pins.length), supplies, ...(d.placement ? { placement: d.placement } : {}) },
     problems,
   };
 }

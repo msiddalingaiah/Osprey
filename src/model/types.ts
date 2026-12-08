@@ -337,6 +337,18 @@ export interface Board extends Extensible {
   classes?: NetClass[];
   footprints: FootprintPlacement[];
   drawing: Graphic[];
+  /** What the designer knows about the circuit, for Place. */
+  placement?: PlacementHints;
+}
+
+/**
+ * Placement hints: `flow` is the signal path's stages in order, each a list of schematic blocks
+ * (BLOCK attribute; a block takes in its sub-blocks unless they are listed too); `short` names
+ * nets, or part pins as "Q1.G", that must stay short (high impedance, tuned, clocks).
+ */
+export interface PlacementHints {
+  flow?: string[][];
+  short?: string[];
 }
 
 export interface ProjectInfo {

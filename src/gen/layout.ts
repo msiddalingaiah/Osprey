@@ -2095,6 +2095,7 @@ export function generateProject(design: Resolved): O.Project {
     board: {
       grid: { step: 0.635, fine: 0.127, unit: 'mm' }, layers: ['copper.top', 'copper.bottom'], footprints: [],
       drawing: corners.map((a, i) => ({ line: [a, corners[(i + 1) % 4]!], width: 0, layer: 'outline' })),
+      ...(design.placement ? { placement: design.placement } : {}),
     },
   };
   const tx = new Transaction('Generate');

@@ -128,7 +128,9 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
 - **Tools ▸ Autoroute** (board): routes the easy part of a board in one undo step. Each SMD pad on
   ground gets a short trace to its own via; then the signal connections, shortest first, go on
   the top layer at the net's width (10 mil by default), with a short run (up to 8 mm) on the
-  bottom through two vias where the top is blocked; then pours cover the board, the main supply
+  bottom through two vias where the top is blocked, or, where even that fails (a bus passed
+  straight through a long, crowded board), a run of any length on the bottom within 6 mm of a
+  long edge, where it hardly disturbs the ground plane; then pours cover the board, the main supply
   (VCC) on top and ground on the bottom, and supply pads a pour can't reach are routed too.
   Ground vias are dogbones: set 0.3 mm clear of every pad, so an untented via neither wicks
   solder from the joint nor sinks the iron's heat into the plane, on a straight stub in line
@@ -163,8 +165,12 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   short (the IC's power pin to the cap, and the cap's ground back to the IC's ground pin), parts
   lined up with their neighbours, connectors on an edge, every VCC pad reachable through the top
   pour, and room for a tidy via beside every ground pad; parts keep the outline gap and the
-  placement rules' edge clearance. Simulated annealing searches it (six runs: one from the
-  placement as it is, the rest from random starts), and the best results are routed on a copy
+  placement rules' edge clearance. Each of six runs starts from a layout built from the
+  connections (the most connected parts first, a decoupling cap at its IC's supply pin, every
+  part at the legal spot nearest what it connects to; with placement hints, the signal path's
+  stages in order along the board), and simulated annealing refines it, scoring each move by
+  what it changes only. A fresh seed each time (shown when it's done) makes Place again give a
+  new layout. The best results are routed on a copy
   to pick the one that routes shortest and cleanest (no unrouted connections, no via on a pad,
   few detours). If the best still leaves a connection unrouted, the part at the end with fewer
   signal connections (a programming header with one, say; supply pins don't count) is tried at
@@ -175,8 +181,11 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   outline, one is made (twice the parts' area, 2:1). It runs in the background, the runs at
   once across workers (one per processor core but one, at least two), with a progress panel
   (what is going on, a bar, and **Cancel**, or Esc: nothing changes). Each run has its own seed,
-  so the result is the same however many run at once. A full Place takes about 2 minutes 20
-  seconds for a 20-part board one run at a time; with four cores it is about a third of that. **Tools ▸ Polish
+  so the result is the same however many run at once, and the command line's `place=seed:N`
+  makes the layout a seed gave again. A run takes about 5–6 seconds for a 20-part board.
+  **Placement hints** (`flow:` and `short:` in a block description, below; kept with the board)
+  say what the designer knows: the signal path's stages in order, and the nets that must stay
+  short (high-impedance inputs, tuned circuits, clocks) count three times. **Tools ▸ Polish
   placement** does the same from the placement as it is, with small moves only: it improves a
   placement without rearranging it.
 - **Placement preferences** (File ▸ Preferences ▸ Placement, kept in the browser): the least gap
@@ -583,6 +592,8 @@ net: U2.A.I R11.1 X1.1               # a net, unnamed (N$…) or named (net CLK:
 net CLK: U2.B.O U1.PA3               # a named net in two blocks connects them
 GND: C9.2 C10.2                      # pins on a supply
 nc: U1.PA2                           # pins left unconnected on purpose
+flow: Input -> Amp, Bias -> MCU      # placement hint: the signal path's stages (blocks) in order
+short: Q1.G TANK CLK                 # placement hint: nets (or part pins) to keep short
 subcircuit Regulator VIN=VBAT C2.value=10u   # a stored block, copied as drawn (below)
 ```
 

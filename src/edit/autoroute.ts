@@ -3,8 +3,10 @@
 // 1. Each SMD pad on ground gets a short trace to its own via (a dogbone: the via set back from
 //    every pad, outside the part), for the ground pour below.
 // 2. Signal connections (airwires), shortest first, on the top layer; where the top is blocked,
-//    a short run on the bottom through two vias. Nothing is ripped up: what doesn't route stays
-//    an airwire to finish by hand.
+//    a short run on the bottom through two vias; where that fails too, a run of any length on
+//    the bottom in a band along a long edge of the board (a bus passed straight through a
+//    crowded board, say), where it hardly disturbs the ground plane. Nothing is ripped up: what
+//    doesn't route stays an airwire to finish by hand.
 // 3. Pours over the whole board: the main supply (VCC) on top, ground on the bottom.
 // 4. Supply pads the pours leave unconnected (an island cut off by traces) are routed like
 //    signals.
@@ -54,6 +56,8 @@ const SIGNAL_VIA_PAD_GAP = 0.1;
 /** How far from an SMD ground pad its via may go (mm). */
 const VIA_REACH = 2.5;
 const DEFAULT_BOTTOM_RUN = 8;
+/** How far in from a long edge a bottom run that would otherwise be too long may go (mm). */
+const EDGE_BAND = 6;
 const r4 = (v: number) => Math.round(v * 1e4) / 1e4;
 
 export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOptions = {}): AutorouteResult {
@@ -88,6 +92,25 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
     const key = `${net}|${layer}|${width}`;
     let g = grids.get(key);
     if (!g) grids.set(key, (g = checker.obstacles(net, layer, width, STEP)));
+    return g;
+  };
+  // The bottom layer's grid kept to a band along the board's two long edges (EDGE_BAND mm in from
+  // the outline), for long runs that can't go anywhere else.
+  const bandGrid = (net: string, width: number) => {
+    const key = `${net}|band|${width}`;
+    let g = grids.get(key);
+    if (!g) {
+      const base = grid(net, BOTTOM, width);
+      const o = boardArea(board)!.outline;
+      const horiz = o.maxX - o.minX >= o.maxY - o.minY;
+      const blocked = Uint8Array.from(base.blocked);
+      for (let j = 0; j < base.h; j++) for (let i = 0; i < base.w; i++) {
+        const x = base.x0 + i * base.step, y = base.y0 + j * base.step;
+        const d = horiz ? Math.min(y - o.minY, o.maxY - y) : Math.min(x - o.minX, o.maxX - x);
+        if (d > EDGE_BAND) blocked[j * base.w + i] = 1;
+      }
+      grids.set(key, (g = { ...base, blocked }));
+    }
     return g;
   };
   let smdBoxes: Rect[] | undefined;
@@ -166,16 +189,17 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
     const width = traceWidth(project, a.net);
     const drill = viaDrill(project, a.net);
     const startOn = from.layers.includes(TOP) ? TOP : from.layers[0]!;
-    const tryRoute = (layers: string[], vias: boolean, padGap = SIGNAL_VIA_PAD_GAP) => {
+    const tryRoute = (layers: string[], vias: boolean, padGap = SIGNAL_VIA_PAD_GAP, edgeBand = false) => {
       const order = [startOn, ...layers.filter((l) => l !== startOn)].filter((l) => layers.includes(l));
       return findDetour(checker, {
         net: a.net,
         width,
-        layers: order.map((name) => ({ name, grid: grid(a.net, name, width) })),
+        layers: order.map((name) => ({ name, grid: edgeBand && name === BOTTOM ? bandGrid(a.net, width) : grid(a.net, name, width) })),
         ...(vias ? { vias: { grid: viaGrid(a.net, drill, padGap), drill } } : {}),
         from: from.at,
         to: to.at,
         endLayers: to.layers.filter((l) => layers.includes(l)),
+        ...(edgeBand ? { maxExpansions: 2_000_000 } : {}),
       });
     };
     let found = from.layers.includes(TOP) && to.layers.includes(TOP) ? tryRoute([TOP], false) : undefined;
@@ -186,6 +210,10 @@ export function autoroute(project: O.Project, tx: Transaction, opts: AutorouteOp
       const bottom = d?.runs.filter((r) => r.layer === BOTTOM).reduce((s, r) => s + polyLength(r.pts), 0) ?? 0;
       if (d && bottom <= maxBottom + 1e-9) found = d;
     }
+    // Still blocked (a long net across a crowded board, such as a bus passed straight through):
+    // on the bottom along a long edge of the board, where it hardly disturbs the ground plane,
+    // however long the run.
+    if (!found && maxBottom > 0) found = tryRoute([TOP, BOTTOM], true, SIGNAL_VIA_PAD_GAP, true);
     if (!found) return false;
     let legs: Leg[] = [];
     for (const run of found.runs) for (let i = 1; i < run.pts.length; i++) legs.push({ line: [run.pts[i - 1]!, run.pts[i]!], layer: run.layer });

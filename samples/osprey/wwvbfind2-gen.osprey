@@ -2107,7 +2107,7 @@
       }
     ]
   },
-  "board": { "layers": ["copper.top", "copper.bottom"], "grid": { "step": 0.635, "fine": 0.127, "unit": "mm" },
+  "board": { "layers": ["copper.top", "copper.bottom"], "grid": { "step": 0.635, "fine": 0.127, "unit": "mm" }, "placement": { "flow": [["Preamp/Input"], ["Preamp/Amp", "Preamp"], ["Preamp/Buffer"], ["MCU/ADC-bias"], ["MCU"], ["Oscillator"], ["Power"]], "short": ["Q1.G", "Q3.G", "SRC1", "TANK", "DET", "ADC", "CLK"] },
     "footprints": [
       { "part": "VCC", "at": [-10.16, 39.37] },
       { "part": "C1", "at": [-10.16, 34.29] },

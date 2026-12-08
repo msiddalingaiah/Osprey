@@ -338,6 +338,11 @@ What is **derived, not stored**:
 - **Layout groups:** footprints, traces and vias with the same `group` (a name) are one piece:
   a subcircuit's tuned layout, copied in with it. Autoplace moves and turns the piece whole
   (its copper with it) and autoroute leaves its copper as it is. Not exported to Eagle.
+- **`placement`** (optional): hints for Place. `flow` is the signal path's stages in order,
+  each a list of schematic block paths (a block takes in its sub-blocks unless they are listed
+  too); `short` lists nets, or part pins as `"Q1.G"`, that must stay short. Written by
+  `generate` from a block description's `flow:` and `short:` lines:
+  `"placement": { "flow": [["Preamp/Input"], ["Preamp/Amp", "Preamp"], ["MCU"]], "short": ["Q1.G", "TANK"] }`.
 - **`layers`:** the copper stack, top to bottom.
 - **`classes`:** net classes; clearances between classes are kept in the passthrough for now.
 - **Design rules** are not modelled yet: they stay in the board's passthrough (see below),

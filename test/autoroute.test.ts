@@ -84,7 +84,12 @@ describe('autoroute', () => {
     const bottom = p.nets.flatMap((n) => (n.traces ?? []).filter((t) => t.layer === 'copper.bottom').map((t) => ({ net: n.name, t })));
     expect(bottom.length).toBeGreaterThan(0);
     expect(bottom.some(({ t }) => Math.min(t.line[0][0], t.line[1][0]) < x! && Math.max(t.line[0][0], t.line[1][0]) > x!)).toBe(true);
-    for (const { t } of bottom) expect(Math.hypot(t.line[1][0] - t.line[0][0], t.line[1][1] - t.line[0][1])).toBeLessThanOrEqual(8 + 1e-6);
+    // Short hops (8 mm at most), or a longer run kept to a band along a long edge (6 mm).
+    const nearEdge = (y: number) => Math.min(y - o.minY, o.maxY - y) <= 6 + 1e-6;
+    for (const { t } of bottom) {
+      const long = Math.hypot(t.line[1][0] - t.line[0][0], t.line[1][1] - t.line[0][1]) > 8 + 1e-6;
+      if (long) expect(nearEdge(t.line[0][1]) && nearEdge(t.line[1][1])).toBe(true);
+    }
     expect(problems(p).filter((m) => !before.includes(m))).toEqual([]);
     expect(r.routed).toBeGreaterThan(0);
   });
@@ -164,4 +169,20 @@ describe('near misses of a net\'s own pads', () => {
     }
     expect(slivers).toEqual([]);
   }, 120_000);
+});
+
+describe('runs along an edge', () => {
+  // The mixer board (wren mix7358) as placed: SDA and the bus supply pass straight through,
+  // end to end, past a row of through-hole coils, where the top has no way through.
+  it('routes a long blocked connection on the bottom along a long edge', () => {
+    const p = readProject(readFileSync(join(__dirname, 'fixtures', 'mix7358-placed.osprey'), 'utf8'));
+    const r = new Editor(p, () => {}).autoroute();
+    expect(r.left).toEqual([]);
+    const o = boardArea(p.board!)!.outline;
+    const sda = p.nets.find((n) => n.name === 'SDA')!;
+    const bottom = (sda.traces ?? []).filter((t) => t.layer === 'copper.bottom');
+    expect(bottom.reduce((s, t) => s + Math.hypot(t.line[1][0] - t.line[0][0], t.line[1][1] - t.line[0][1]), 0)).toBeGreaterThan(30);
+    for (const t of bottom) for (const q of t.line) expect(Math.min(q[1] - o.minY, o.maxY - q[1])).toBeLessThanOrEqual(6 + 1e-6);
+    expect(drc(p).violations).toEqual([]);
+  }, 60_000);
 });

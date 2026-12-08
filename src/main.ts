@@ -2271,10 +2271,13 @@ function placeCmd(polish = false): void {
     return;
   }
   if (move) commitMove();
-  const opts = { prefs: placePrefs(), polish };
+  // A fresh seed every time, so placing again gives a new layout; it's reported, so a layout
+  // can be made again (the CLI's place seed=).
+  const seed = 1 + Math.floor(Math.random() * 999_999);
+  const opts = { prefs: placePrefs(), polish, seed };
   const done = (parts: number) => {
     const a = project?.board && boardArea(project.board);
-    flash(parts ? `${polish ? 'Polished' : 'Placed'} ${parts} part(s)${a ? ` on a ${(Math.round((a.outline.maxX - a.outline.minX) * 100) / 100)} × ${(Math.round((a.outline.maxY - a.outline.minY) * 100) / 100)} mm board` : ''}: undo with Ctrl+Z` : 'No unlocked parts to place');
+    flash(parts ? `${polish ? 'Polished' : 'Placed'} ${parts} part(s)${a ? ` on a ${(Math.round((a.outline.maxX - a.outline.minX) * 100) / 100)} × ${(Math.round((a.outline.maxY - a.outline.minY) * 100) / 100)} mm board` : ''} (seed ${seed}): undo with Ctrl+Z` : 'No unlocked parts to place');
   };
   if (typeof Worker === 'undefined') {
     done(editor.autoplace(undefined, opts).parts);

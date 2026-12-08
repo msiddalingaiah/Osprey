@@ -39,6 +39,8 @@ export interface DetourSearch {
   to: O.Pt;
   /** Layers the route may end on. */
   endLayers: string[];
+  /** Search effort (default MAX_EXPANSIONS). */
+  maxExpansions?: number;
 }
 
 /** A path on one layer from `from` to `to` (both ends included), or undefined. */
@@ -125,7 +127,8 @@ export function findDetour(checker: ClearanceChecker, q: DetourSearch): Detour |
   };
   let found = -1;
   let expansions = 0;
-  while (heap.size && expansions++ < MAX_EXPANSIONS) {
+  const limit = q.maxExpansions ?? MAX_EXPANSIONS;
+  while (heap.size && expansions++ < limit) {
     const s = heap.pop();
     const dir = s % 9;
     const li = Math.floor(Math.floor(s / 9) / wcells);
