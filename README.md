@@ -329,7 +329,8 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   `bench-place.json` there. It is skipped without the folder, so the boards can stay private.
 - **CAM output** (board): the **File ▸ CAM** submenu makes the manufacturing files as one zip (`x_CAM.zip`;
   in Chrome and Edge it asks for a folder once, and CAM and assembly files go there while the
-  project is open; other browsers download them): Gerber
+  project is open; other browsers download them). If copper of different nets touches anywhere (DRC's
+  shorts, pour fills included), it lists the shorts and asks before writing anything. Gerber
   (RS-274X with X2 file functions) for copper, solder mask, paste, silkscreen and the board
   outline, and an Excellon drill file (plated and unplated holes merged). The built-in job writes
   the common two-layer set (`.GTL`, `.GBL`, `.GTS`, … `.GKO`, `.XLN`, the files and layers of
@@ -542,7 +543,7 @@ first step that finds an error.
 | `suggest`, `place`, `route`, `labels`, `lcsc` | Suggest blocks, Place parts (`place=polish`: Polish placement; `place=quick`: a fast first pass, two runs and no routing to choose), Autoroute, Arrange labels, LCSC Assign (from the user directory's `parts/`) |
 | `erc`, `drc` | the checks (DRC includes unrouted connections) |
 | `check` | ready to order: ERC, DRC, LCSC numbers, labels on copper or each other; changes nothing |
-| `cam[=<job.cam>]` | `x_CAM.zip`: the built-in job, or one from the user directory's `cam/` or a file |
+| `cam[=<job.cam>]` | `x_CAM.zip`: the built-in job, or one from the user directory's `cam/` or a file; refuses (an error, nothing written) if the board has a short |
 | `assembly[=tht]` | `x_BOM.csv` and `x_CPL.csv` (`=tht` adds through-hole parts) |
 | `eagle` | `x.sch` and `x.brd` |
 

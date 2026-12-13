@@ -356,11 +356,18 @@ export const STEPS: Record<string, Step> = {
     id: 'cam.default',
     arg: '<job.cam>',
     output: true,
-    help: "Gerber and drill files as one zip (x_CAM.zip): the built-in job, or one from the user directory's cam/ or a file",
+    help: "Gerber and drill files as one zip (x_CAM.zip): the built-in job, or one from the user directory's cam/ or a file; none if the board has a short",
     run: (c) => {
       needBoard(c);
       const job = c.arg ? (({ name, text }) => parseCamJob(text, name))(named(c, 'cam', '.cam')) : DEFAULT_JOB;
-      const { files, warnings } = runCam(c.project, job);
+      const { files, warnings, shorts } = runCam(c.project, job);
+      if (shorts.length) {
+        return {
+          id: c.arg ? `cam.job.${c.arg}` : 'cam.default',
+          summary: `${plural(shorts.length, 'short')} on the board: no files written`,
+          problems: shorts.map((message) => ({ severity: 'error' as const, kind: 'cam-short', message })),
+        };
+      }
       const out = c.env.writeOutput(`${c.project.project.name}_CAM.zip`, zip(files));
       return {
         id: c.arg ? `cam.job.${c.arg}` : 'cam.default',

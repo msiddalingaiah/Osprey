@@ -626,7 +626,12 @@ async function makeCam(job: CamJob): Promise<void> {
   if (!project?.board) return;
   if (move) commitMove();
   try {
-    const { files, warnings } = runCam(project, job);
+    const { files, warnings, shorts } = runCam(project, job);
+    if (shorts.length) {
+      const list = shorts.slice(0, 5).join('\n') + (shorts.length > 5 ? '\n…' : '');
+      const what = shorts.length === 1 ? 'a short' : `${shorts.length} shorts`;
+      if (!window.confirm(`The board has ${what} (copper of different nets touching); boards made from these files would have them too:\n\n${list}\n\nMake the CAM files anyway?`)) return;
+    }
     const name = `${project.project.name}_CAM.zip`;
     const done = await saveOutputs(new Map([[name, zip(files)]]));
     if (!done) return;

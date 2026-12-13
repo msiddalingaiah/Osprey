@@ -4,6 +4,7 @@
 
 import type { Point } from '../geom/transform';
 import { ProjectIndex } from '../model/derive';
+import { drc } from '../model/drc';
 import type * as O from '../model/types';
 import { writeExcellon } from './excellon';
 import { GerberWriter } from './gerber';
@@ -95,6 +96,11 @@ export interface CamResult {
   files: Map<string, string>;
   /** Things that were left out or can't be trusted, for the user. */
   warnings: string[];
+  /**
+   * Copper of different nets that touches (DRC's shorts), pour fills included: the files would
+   * make boards with these shorts, so they shouldn't be ordered.
+   */
+  shorts: string[];
 }
 
 /** Run a CAM job on a project's board. */
@@ -117,7 +123,8 @@ export function runCam(project: O.Project, job: CamJob = DEFAULT_JOB, index = ne
     }
   }
   if (job.drill) files.set(job.drill.replace(/%N/g, name), writeExcellon(plot.drills));
-  return { files, warnings };
+  const shorts = drc(project).violations.filter((v) => v.kind === 'overlap').map((v) => `${v.message} at (${v.at[0].toFixed(2)}, ${v.at[1].toFixed(2)}) mm`);
+  return { files, warnings, shorts };
 }
 
 /**
