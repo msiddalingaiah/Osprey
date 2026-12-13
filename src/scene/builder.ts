@@ -1,7 +1,7 @@
 // Shared machinery for turning native model graphics into scene primitives.
 
 import type { Layer, Rotation, TextAlign } from '../eagle/types';
-import { arcFromChord, arcPoints } from '../geom/arc';
+import { arcFromChord, arcPoints, polygonPoints } from '../geom/arc';
 import type { Point, Transform } from '../geom/transform';
 import { apply, compose, composeRotation, placement } from '../geom/transform';
 import { rotation } from '../model/geometry';
@@ -257,18 +257,9 @@ function dashFor(style: O.LineShape['style'], width: number): number[] | undefin
 }
 
 /** Flatten a polygon's points (a third number is the arc sweep to the next point) into points. */
+/** A polygon's outline, arcs flattened as DRC and pours see them (polygonPoints): what CAM plots. */
 export function polygonOutline(vs: O.PolyPt[]): Point[] {
-  const out: Point[] = [];
-  for (let i = 0; i < vs.length; i++) {
-    const [ax, ay, curve] = vs[i]!;
-    const [bx, by] = vs[(i + 1) % vs.length]!;
-    out.push({ x: ax, y: ay });
-    if (curve) {
-      const pts = arcPoints(arcFromChord({ x: ax, y: ay }, { x: bx, y: by }, curve), Math.max(4, Math.ceil(Math.abs(curve) / 10)));
-      out.push(...pts.slice(1, -1));
-    }
-  }
-  return out;
+  return polygonPoints(vs);
 }
 
 function octagon(r: number): Point[] {

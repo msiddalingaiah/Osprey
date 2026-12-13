@@ -4,7 +4,7 @@
 // of the pad it touches.
 // Shared by the design-rule check (drc.ts) and pour computation (pour.ts).
 
-import { arcFromChord, arcPoints } from '../geom/arc';
+import { arcFromChord, arcPoints, polygonPoints } from '../geom/arc';
 import type { Point } from '../geom/transform';
 import { apply, placement } from '../geom/transform';
 import { netPads, ProjectIndex } from './derive';
@@ -260,7 +260,7 @@ export function graphicShapes(g: O.Graphic): Shape[] {
     return [{ t: 'poly', pts: [turn(x1, y1), turn(x2, y1), turn(x2, y2), turn(x1, y2)], r: 0 }];
   }
   if ('polygon' in g) {
-    const pts = g.polygon.map(([x, y]) => ({ x, y }));
+    const pts = polygonPoints(g.polygon);
     return triangulate(pts).map((tri) => ({ t: 'poly', pts: tri, r: g.width / 2 }) as Shape);
   }
   return [];

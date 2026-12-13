@@ -43,3 +43,47 @@ export function arcPoints(arc: Arc, segments: number): Point[] {
   }
   return pts;
 }
+
+/** How far a flattened curved polygon edge may stray from the true arc (mm). */
+export const POLYGON_ARC_TOLERANCE = 0.001;
+
+/**
+ * A polygon's outline as points, its curved edges (a vertex's third value: the sweep in degrees
+ * to the next vertex) flattened so that the result covers the curved shape: an arc bulging out of
+ * the polygon becomes its tangent lines (corners just outside the arc), one bulging in becomes
+ * chords (points on the arc). Nowhere more than `tol` from the arc. Copper drawn this way is
+ * never smaller than the design, so clearances measured to it hold for the real shape.
+ */
+export function polygonPoints(vs: readonly (readonly number[])[], tol = POLYGON_ARC_TOLERANCE): Point[] {
+  const n = vs.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const a = vs[i]!, b = vs[(i + 1) % n]!;
+    area += a[0]! * b[1]! - b[0]! * a[1]!;
+  }
+  const out: Point[] = [];
+  for (let i = 0; i < n; i++) {
+    const [x, y, curve] = vs[i]!;
+    const next = vs[(i + 1) % n]!;
+    out.push({ x: x!, y: y! });
+    if (!curve) continue;
+    const arc = arcFromChord({ x: x!, y: y! }, { x: next[0]!, y: next[1]! }, curve);
+    if (!(arc.r > 0) || !Number.isFinite(arc.r)) continue;
+    // Steps of at most 2·acos(r / (r + tol)): within tol of the arc either way.
+    const maxStep = 2 * Math.acos(arc.r / (arc.r + tol));
+    const k = Math.max(2, Math.ceil(Math.abs(arc.sweep) / maxStep));
+    const step = arc.sweep / k;
+    // The centre is on the polygon's inside (the arc bulges out) when the sweep turns the same
+    // way as the polygon.
+    if (Math.sign(arc.sweep) === Math.sign(area)) {
+      const R = arc.r / Math.cos(step / 2);
+      for (let j = 0; j < k; j++) {
+        const t = arc.start + step * (j + 0.5);
+        out.push({ x: arc.cx + R * Math.cos(t), y: arc.cy + R * Math.sin(t) });
+      }
+    } else {
+      out.push(...arcPoints(arc, k).slice(1, -1));
+    }
+  }
+  return out;
+}
