@@ -4,6 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Browser-based electronic CAD built around noun-verb editing",
+  "license": "MIT",
+  "repository": "github:msiddalingaiah/Osprey",
   "bin": {
     "osprey": "scripts/osprey.mjs"
   },
