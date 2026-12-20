@@ -6,3 +6,7 @@
 *.sch -text
 *.brd -text
 *.lbr -text
+
+# Assembly files (BOM, CPL): CRLF as JLCPCB takes them, and the samples are compared byte for byte
+# with what Osprey writes, so Git must not convert them either.
+*.csv -text
