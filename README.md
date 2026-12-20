@@ -542,6 +542,7 @@ first step that finds an error.
 | `connect=<part>.<pin>[,<part>.<pin>…],<net>` | wire bare pins to a net: a short labelled wire out of each (`U2.PA3` finds `PA3/EXTCLK`) |
 | `suggest`, `place`, `route`, `labels`, `lcsc` | Suggest blocks, Place parts (`place=polish`: Polish placement; `place=quick`: a fast first pass, two runs and no routing to choose), Autoroute, Arrange labels, LCSC Assign (from the user directory's `parts/`) |
 | `erc`, `drc` | the checks (DRC includes unrouted connections) |
+| `drafting` | the schematic against the drafting rules ([docs/drafting-rules.md](docs/drafting-rules.md)), rule by rule; changes nothing |
 | `check` | ready to order: ERC, DRC, LCSC numbers, labels on copper or each other; changes nothing |
 | `cam[=<job.cam>]` | `x_CAM.zip`: the built-in job, or one from the user directory's `cam/` or a file; refuses (an error, nothing written) if the board has a short |
 | `assembly[=tht]` | `x_BOM.csv` and `x_CPL.csv` (`=tht` adds through-hole parts) |
@@ -765,6 +766,7 @@ To cover more (other packages, inductors, ferrite beads), change the filters in
 ## Layout
 
 - `docs/format.md`: the `.osprey` project format
+- `docs/drafting-rules.md`: the schematic drafting rules, which the `drafting` step checks
 - `samples/osprey/`: native sample projects (`.osprey`), kept equal to imports of the Eagle samples
 - `samples/eagle/`: sample Eagle files (`.sch`, `.brd`, `.lbr`)
 - `samples/blocks/`: block descriptions (`wwvbfind2.blocks`, the netlist of `wwvbfind2`)
@@ -788,7 +790,7 @@ To cover more (other packages, inductors, ferrite beads), change the filters in
   command list (`commands.ts`) with the menu bar (`menus.ts`) and command palette (`palette.ts`),
   and the user directory (`userdir.ts`)
 - `src/gen/`: schematic generation: block descriptions parsed, resolved and checked
-  (`description.ts`), and drawn (`layout.ts`)
+  (`description.ts`), drawn (`layout.ts`), and checked against the drafting rules (`drafting.ts`)
 - `src/cli/`: the command line: its steps (`steps.ts`, no Node or DOM) and the Node entry
   (`main.ts`), run by `scripts/osprey.mjs`
 - `src/main.ts`: application shell (panels, file handling, pointer and keyboard)

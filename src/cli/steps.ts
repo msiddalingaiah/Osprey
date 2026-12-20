@@ -11,6 +11,7 @@ import { blockPaths } from '../model/blocks';
 import { componentName } from '../model/derive';
 import { drc } from '../model/drc';
 import { erc } from '../model/erc';
+import { checkDrafting } from '../gen/drafting';
 import { exportEagle } from '../model/export-eagle';
 import { readLibrary, readProject, writeProject } from '../model/file';
 import { subcircuitBlocks } from '../edit/subcircuit';
@@ -324,6 +325,18 @@ export const STEPS: Record<string, Step> = {
     run: ({ project }) => {
       const problems = ercProblems(project);
       return { summary: problems.length ? plural(problems.length, 'ERC problem') : 'ERC: no problems', problems };
+    },
+  },
+  drafting: {
+    help: 'Drafting check: the schematic against docs/drafting-rules.md (changes nothing)',
+    run: ({ project }) => {
+      const issues = checkDrafting(project);
+      const problems: Problem[] = issues.map((i) => ({
+        severity: i.severity, kind: `drafting-${i.kind}`,
+        message: `rule ${i.rule}${i.block ? ` (${i.block})` : ''}: ${i.message}`, ...(i.at ? { at: i.at } : {}),
+      }));
+      const errors = issues.filter((i) => i.severity === 'error').length;
+      return { summary: issues.length ? `Drafting: ${plural(errors, 'error')}, ${plural(issues.length - errors, 'warning')}` : 'Drafting: no problems', problems };
     },
   },
   drc: {
