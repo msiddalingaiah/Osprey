@@ -2,6 +2,10 @@
 
 A browser-based electronic CAD tool built around noun-verb (select, then act) editing, starting from Eagle CAD designs.
 
+![Osprey's schematic editor: part of a WWVB receiver, a JFET preamp feeding an ATtiny412, with the component library on the left and the selected part's properties on the right](docs/images/schematic.png)
+
+![Osprey's board editor: the same receiver laid out on a two-layer board, routed, with a copper pour on the top side](docs/images/board.png)
+
 ## Status
 
 An Osprey **project** is one `.osprey` file holding a schematic and its board as a single
