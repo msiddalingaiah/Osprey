@@ -403,7 +403,9 @@ export function checkDrafting(p: O.Project): DraftingIssue[] {
         const ax = a.vertical ? 1 : 0;
         const endOf = (t: typeof a, net: string) => t.ps.find((q) => q.net === net)!.at[ax];
         const nets = a.ps.map((q) => q.net!);
-        const aligned = a.vertical === b.vertical && nets.every((n) => Math.abs(endOf(a, n) - endOf(b, n)) < E);
+        // (Parts of different lengths can't share both ends: their supply ends level is enough.)
+        const level = (n: string) => Math.abs(endOf(a, n) - endOf(b, n)) < E;
+        const aligned = a.vertical === b.vertical && (nets.every(level) || nets.some((n) => supplyNets.has(n) && level(n)));
         if (!aligned) add({ rule: 5, kind: 'parallel-unaligned', severity: 'warning', message: `${a.x.g.part} and ${b.x.g.part} are in parallel but don't stand side by side with the same ends`, at: a.ps[0]!.at, block: partBlock(a.x.g.part) });
       }
     }

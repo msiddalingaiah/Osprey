@@ -197,6 +197,160 @@ class BlockPlacement {
     }
   }
 
+  /**
+   * A single-transistor stage (common emitter or collector; bipolar, JFET or MOSFET, N-type)
+   * drawn from its template, docs/drafting-rules.md's worked examples: the collector load
+   * standing at the collector, parts in parallel with it side by side; the emitter resistor
+   * standing under the emitter, a bypass capacitor beside it with the same ends; the base bias
+   * in one column left of the base, its supply ends level with the loads'; coupling parts lying
+   * in the input and output rows; connectors at the edges, pins facing in. Places nothing and
+   * returns false if the block isn't such a stage (any part the template has no place for).
+   */
+  placeStage(): boolean {
+    const devices = this.nodes.filter((n) => n.pins.length >= 3 && !isConnector(n.part.component) && !this.loadLike(n));
+    if (devices.length !== 1) return false;
+    const q = devices[0]!;
+    const names = new Set(q.pins.map((p) => p.pin.name));
+    const map = names.has('B') && names.has('C') && names.has('E') ? ['B', 'C', 'E'] : names.has('G') && names.has('D') && names.has('S') ? ['G', 'D', 'S'] : undefined;
+    if (!map || q.pins.length !== 3) return false;
+    this.setRot(q, 0);
+    q.at = [0, 0];
+    const pin = (name: string) => q.pins.find((p) => p.pin.name === name)!;
+    const [pb, pc, pe] = map.map(pin) as [PinInfo, PinInfo, PinInfo];
+    // N-type, upright: collector (drain) above the base, emitter (source) below.
+    if (!(pc.local[1] > pb.local[1] && pe.local[1] < pb.local[1])) return false;
+    const nb = pb.net, nc = pc.net, ne = pe.net;
+    if (!nb || !nc || !ne || nb.supply) return false;
+    const up = (net?: RNet) => !!net && ((net.supply && !this.supplyDown(net)) || this.rails.has(net.name));
+    const down = (net?: RNet) => !!net && net.supply && this.supplyDown(net);
+    const g = (v: number) => v * G;
+    const B = pb.local, C = pc.local, E = pe.local;
+    const placed = new Set<Node>([q]);
+    const others = this.nodes.filter((n) => n !== q);
+    const conn = (n: Node) => isConnector(n.part.component);
+    const on = (n: Node, net?: RNet) => n.pins.find((p) => p.net === net);
+    const twoPin = (n: Node) => n.pins.length === 2 && !conn(n);
+
+    /** Turn n so its other pins lie straight from `end` in direction `dir`, and put `end` at `at`. */
+    const stand = (n: Node, end: PinInfo, dir: 'up' | 'down' | 'left' | 'right', at: Vec, away = 0): boolean => {
+      let best: { rot: number; mirror: boolean; s: number } | undefined;
+      const vertical = dir === 'up' || dir === 'down';
+      const sign = dir === 'up' || dir === 'right' ? 1 : -1;
+      for (const mirror of [false, true]) {
+        for (const r of [0, 90, 180, 270]) {
+          this.setRot(n, r, mirror);
+          const rest = n.pins.filter((p) => p !== end);
+          const along = (p: PinInfo) => (vertical ? p.local[1] - end.local[1] : p.local[0] - end.local[0]);
+          const across = (p: PinInfo) => (vertical ? p.local[0] - end.local[0] : p.local[1] - end.local[1]);
+          const reach = Math.min(...rest.map((p) => sign * along(p)));
+          if (reach <= 0) continue;
+          // (away > 0: the body keeps to the right of the end pin, clear of the transistor.)
+          const back = away > 0 ? Math.max(0, end.local[0] - n.body.x0 - G) / G : 0;
+          const s = (rest.every((p) => Math.abs(across(p)) < 1e-6) ? 1000 : 0) - 10 * back - (mirror ? 1 : 0) - (r === 0 ? 0 : 0.1);
+          if (!best || s > best.s) best = { rot: r, mirror, s };
+        }
+      }
+      if (!best) return false;
+      this.setRot(n, best.rot, best.mirror);
+      n.at = [r6(at[0] - end.local[0]), r6(at[1] - end.local[1])];
+      placed.add(n);
+      return true;
+    };
+    const ys = (n: Node) => n.pins.map((p) => n.at[1] + p.local[1]);
+    const xs = (n: Node) => n.pins.map((p) => n.at[0] + p.local[0]);
+
+    // The loads: on the collector (drain) and a positive supply; on the emitter (source) and ground.
+    const loadsC = others.filter((n) => !conn(n) && on(n, nc) && n.pins.every((p) => p.net === nc || up(p.net)) && !up(nc));
+    const loadsE = others.filter((n) => !conn(n) && on(n, ne) && n.pins.every((p) => p.net === ne || down(p.net)) && !down(ne));
+    // Two-pin parts first, at the pin; the rest beside them. Parts of different lengths line up
+    // their supply ends (rule 5's rows), the shorter one joined by a wire at its other end.
+    const byShape = (a: Node, b: Node) => a.pins.length - b.pins.length || a.order - b.order;
+    loadsC.sort(byShape);
+    loadsE.sort(byShape);
+    let x = C[0];
+    for (const n of loadsC) {
+      stand(n, on(n, nc)!, 'up', [x, C[1] + g(2)], 1);
+      x = snap(Math.max(x + g(4), n.at[0] + n.body.x1 + g(3)));
+    }
+    x = E[0];
+    for (const n of loadsE) {
+      stand(n, on(n, ne)!, 'down', [x, E[1] - g(2)], 1);
+      x = snap(Math.max(x + g(4), n.at[0] + n.body.x1 + g(3)));
+    }
+    const topC = loadsC.length ? Math.max(...loadsC.flatMap(ys)) : undefined;
+    for (const n of loadsC) { const d = topC! - Math.max(...ys(n)); if (d) n.at = [n.at[0], r6(n.at[1] + d)]; }
+    const bottomE = loadsE.length ? Math.min(...loadsE.flatMap(ys)) : undefined;
+    for (const n of loadsE) { const d = bottomE! - Math.min(...ys(n)); if (d) n.at = [n.at[0], r6(n.at[1] + d)]; }
+
+    // The base bias: one column left of the base, supply ends level with the loads'.
+    const biasUp = others.filter((n) => twoPin(n) && on(n, nb) && n.pins.every((p) => p.net === nb || up(p.net)));
+    const biasDown = others.filter((n) => twoPin(n) && on(n, nb) && n.pins.every((p) => p.net === nb || down(p.net)));
+    if (biasUp.length > 1 || biasDown.length > 1) return false;
+    const X = B[0] - g(6);
+    const bias = biasUp.length + biasDown.length > 0;
+    for (const n of biasUp) {
+      const end = on(n, nb)!;
+      stand(n, end, 'up', [X, 0]);
+      const len = Math.max(...ys(n)) - (n.at[1] + end.local[1]);
+      const y = Math.max(B[1] + g(1), (topC ?? B[1] + g(1) + len) - len);
+      n.at = [n.at[0], r6(n.at[1] + y)];
+    }
+    for (const n of biasDown) {
+      const end = on(n, nb)!;
+      stand(n, end, 'down', [X, 0]);
+      const len = (n.at[1] + end.local[1]) - Math.min(...ys(n));
+      const y = Math.min(B[1] - g(2), (bottomE ?? B[1] - g(2) - len) + len);
+      n.at = [n.at[0], r6(n.at[1] + y)];
+    }
+
+    // Coupling: into the base from the left (one grid below the base wire where there is a
+    // bias column), out of the collector, or the emitter of a follower, to the right.
+    const inY = bias ? B[1] - g(1) : B[1];
+    const ends: { net: RNet; at: Vec; side: 'in' | 'out' }[] = [];
+    const outNet = up(nc) ? ne : nc;
+    // (With parts in parallel on that pin, from the far side of the last one, at its pin's height.)
+    const side = outNet === nc ? loadsC : loadsE;
+    const far = side.length > 1 ? side[side.length - 1]! : undefined;
+    const farPin = far && on(far, outNet);
+    const outY = farPin ? far!.at[1] + farPin.local[1] : outNet === nc ? C[1] + g(1) : E[1] - g(1);
+    const outX = farPin ? snap(Math.max(far!.at[0] + farPin.local[0], far!.at[0] + far!.body.x1) + g(2)) : (outNet === nc ? C[0] : E[0]) + g(2);
+    for (const n of others) {
+      if (placed.has(n) || !twoPin(n)) continue;
+      const a = on(n, nb), b = on(n, outNet);
+      const other = (p: PinInfo) => n.pins.find((x) => x !== p)!;
+      if (a && !other(a).net?.supply && other(a).net !== nc && other(a).net !== ne) {
+        stand(n, a, 'left', [bias ? X - g(2) : B[0] - g(2), inY]);
+        ends.push({ net: other(a).net!, at: [Math.min(...xs(n)), inY], side: 'in' });
+      } else if (b && !other(b).net?.supply && other(b).net !== nb) {
+        stand(n, b, 'right', [outX, outY]);
+        ends.push({ net: other(b).net!, at: [Math.max(...xs(n)), outY], side: 'out' });
+      }
+    }
+    // Connectors: at the edges, the signal pin in line with what it joins, pins facing in.
+    for (const n of others) {
+      if (placed.has(n) || !conn(n)) continue;
+      const sig = n.pins.filter((p) => p.net && !p.net.supply);
+      if (sig.length !== 1) return false;
+      const e = ends.find((x) => x.net === sig[0]!.net)
+        ?? (sig[0]!.net === nb ? { at: [bias ? X - g(2) : B[0] - g(2), inY] as Vec, side: 'in' as const } : undefined);
+      if (!e) return false;
+      this.setRot(n, 0, e.side === 'out');
+      const p = sig[0]!;
+      n.at = [r6(e.at[0] + (e.side === 'in' ? -g(2) : g(2)) - p.local[0]), r6(e.at[1] - p.local[1])];
+      placed.add(n);
+    }
+    if (others.some((n) => !placed.has(n))) return false;
+    for (const n of this.nodes) n.col = 0;
+    this.width = Math.max(...this.nodes.map((n) => n.at[0] + n.box.x1));
+    return true;
+  }
+
+  /** A part made only of pins on one signal net and supplies (a tapped inductor as a load). */
+  private loadLike(n: Node): boolean {
+    const sig = new Set(n.pins.filter((p) => p.net && !p.net.supply && !this.rails.has(p.net.name)).map((p) => p.net));
+    return sig.size === 1 && n.pins.length > 2;
+  }
+
   private setRot(n: Node, deg: number, mirror = false): void {
     n.rot = ((deg % 360) + 360) % 360;
     n.mirror = mirror;
@@ -1770,7 +1924,15 @@ function routeNodes(nodes: Node[], nets: RNet[], supplies: Map<string, SupplySym
 }
 
 /** A block laid out the best of several ways: each signal gate as the start, flipped or not. */
+/** A block that is a single-transistor stage, placed from its template (placeStage); else undefined. */
+function stagePlacement(parts: RPart[], nets: RNet[], supplies: Map<string, SupplySymbol>, potential: Map<string, number>, rails: Set<string>): BlockPlacement | undefined {
+  const pl = new BlockPlacement(parts, nets, supplies, potential, rails);
+  return pl.nodes.length && pl.placeStage() ? pl : undefined;
+}
+
 function bestPlacement(parts: RPart[], nets: RNet[], supplies: Map<string, SupplySymbol>, potential: Map<string, number>, rails: Set<string>): BlockPlacement {
+  const stage = stagePlacement(parts, nets, supplies, potential, rails);
+  if (stage) return stage;
   let best: { placement: BlockPlacement; score: number } | undefined;
   const starts = 1; // the description lists parts in signal order: start from the first
   for (let start = 0; start < starts; start++) {
@@ -1919,6 +2081,8 @@ function signalRow(pl: BlockPlacement, rails: Set<string>): { cols: Map<Node, nu
  * from it), the better of two ways; or in columns when it has no path (only power parts).
  */
 function rowPlacement(parts: RPart[], nets: RNet[], supplies: Map<string, SupplySymbol>, potential: Map<string, number>, rails: Set<string>): BlockPlacement {
+  const stage = stagePlacement(parts, nets, supplies, potential, rails);
+  if (stage) return stage;
   let best: { pl: BlockPlacement; score: number } | undefined;
   for (const flip of [true, false]) {
     const pl = new BlockPlacement(parts, nets, supplies, potential, rails);
