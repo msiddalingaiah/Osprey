@@ -8,7 +8,7 @@ import { Editor } from '../src/app/editor';
 import { parseEagle } from '../src/eagle/parse';
 import { deleteTargets } from '../src/edit/delete';
 import { Transaction } from '../src/edit/ops';
-import { supplyReason } from '../src/edit/properties';
+import { setPartVariant, supplyReason } from '../src/edit/properties';
 import { mirrorAbout, rotationAbout, transformTargets, translation } from '../src/edit/transform';
 import { netPads, ProjectIndex } from '../src/model/derive';
 import { writeProject } from '../src/model/file';
@@ -303,6 +303,44 @@ describe('properties', () => {
     editor.undo();
     unchanged();
     expect(editor.setValue('IC1', 'X')).toMatch(/fixed by its component/);
+  });
+
+  it('changes a part\'s variant: the footprint follows, one undo step; refuses unknown ones', () => {
+    const index = ix();
+    // A part whose component has another variant with a different footprint.
+    const part = p.parts.find((x) => {
+      const c = index.components.get(x.component);
+      const v = index.variantOf(x);
+      return v?.footprint && fp(x.name) && c?.variants.some((o) => o.footprint && o.footprint !== v.footprint);
+    })!;
+    expect(part).toBeDefined();
+    const c = index.components.get(part.component)!;
+    const other = c.variants.find((o) => o.footprint && o.footprint !== index.variantOf(part)!.footprint)!;
+    const placement = fp(part.name);
+    expect(editor.setVariant(part.name, other.name)).toBeUndefined();
+    expect(part.variant).toBe(other.name);
+    expect(fp(part.name)).toBe(placement); // keeps its place
+    expect(ix().variantOf(part)!.footprint).toBe(other.footprint);
+    expect(editor.history.undoLabel).toBe(`Set variant of ${part.name}`);
+    editor.undo();
+    unchanged();
+    expect(editor.setVariant(part.name, 'NO-SUCH')).toMatch(/has no variant NO-SUCH \(it has /);
+    expect(editor.setVariant('NOPE', other.name)).toMatch(/No part named NOPE/);
+    expect(editor.history.canUndo).toBe(false);
+    unchanged();
+  });
+
+  it('a variant without a footprint takes the part off the board; back on, it is parked', () => {
+    const t = new Transaction('t');
+    const part = p.parts.find((x) => ix().variantOf(x)?.footprint && fp(x.name))!;
+    const c = ix().components.get(part.component)!;
+    const was = part.variant;
+    c.variants.push({ name: 'BARE', pads: {} } as O.Variant);
+    expect(setPartVariant(p, part.name, 'BARE', t)).toBeUndefined();
+    expect(fp(part.name)).toBeUndefined();
+    expect(setPartVariant(p, part.name, was, t)).toBeUndefined();
+    expect(fp(part.name)).toBeDefined();
+    c.variants.pop();
   });
 
   it('renames nets; refuses supply nets', () => {

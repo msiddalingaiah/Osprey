@@ -29,7 +29,7 @@ import { ClearanceChecker, type Conflict, type ObstacleGrid } from '../model/drc
 import { findDetour, findPath, type Detour } from '../edit/walkaround';
 import { addRoute, anchors, bend45, copperLayers, traceWidth, viaDrill, type Anchor, type Leg } from '../edit/route';
 import { addWire, cleanPath, nextNetName, sheetPins, snapPoints, touchAt, usualWireWidth, type WireResult } from '../edit/wire';
-import { renameNet, renamePart, renameSegment, renameVia, setPartValue, setTraceProps, smash, unsmash, type TracePatch } from '../edit/properties';
+import { renameNet, renamePart, renameSegment, renameVia, setPartValue, setPartVariant, setTraceProps, smash, unsmash, type TracePatch } from '../edit/properties';
 import { setSegmentLabel } from '../edit/netlabels';
 import {
   addComponent, addGate, addItem, addVariant, autoConnect, connectPin, copyItem, deleteVariant, duplicateItem, lcscNumber, nextPadName,
@@ -339,19 +339,42 @@ export class Editor {
       const part = this.project.parts.find((p) => p.name === partName);
       const before = part?.value;
       const err = setPartValue(this.project, partName, value, tx, this.index());
-      const old = part?.attributes?.LCSC;
-      if (err || !part || !old || part.value === before) return err;
-      const { LCSC: _, ...rest } = part.attributes!;
-      tx.run(set(part, { attributes: Object.keys(rest).length ? rest : undefined }));
-      const s = lcscStatus(this.project, this.index(), { throughHole: true }).find((x) => x.part === partName);
-      if (s && 'match' in s) {
-        tx.run(set(part, { attributes: { ...part.attributes, LCSC: s.match.lcsc } }));
-        this.lcscNote = s.match.lcsc === old ? undefined : `LCSC part number ${old} → ${s.match.lcsc}`;
-      } else {
-        this.lcscNote = `LCSC part number ${old} removed (it was for the old value)${s && 'missing' in s ? `: ${s.missing}` : ''}`;
-      }
+      if (err || !part || part.value === before) return err;
+      this.followLcsc(part, 'value', tx);
       return undefined;
     });
+  }
+
+  /**
+   * Change a part's variant (package) to another of its component's. A part with its own LCSC
+   * number gets the number for the new package, or loses it, as a value change does. One undo
+   * step, schematic and board together.
+   */
+  setVariant(partName: string, variant: string): string | undefined {
+    this.lcscNote = undefined;
+    return this.property(`Set variant of ${partName}`, (tx) => {
+      const part = this.project.parts.find((p) => p.name === partName);
+      const before = part?.variant;
+      const err = setPartVariant(this.project, partName, variant, tx, this.index());
+      if (err || !part || part.variant === before) return err;
+      this.followLcsc(part, 'package', tx);
+      return undefined;
+    });
+  }
+
+  /** After a value or package change: the part's own LCSC number follows it, or goes. */
+  private followLcsc(part: O.Part, what: string, tx: Transaction): void {
+    const old = part.attributes?.LCSC;
+    if (!old) return;
+    const { LCSC: _, ...rest } = part.attributes!;
+    tx.run(set(part, { attributes: Object.keys(rest).length ? rest : undefined }));
+    const s = lcscStatus(this.project, this.index(), { throughHole: true }).find((x) => x.part === part.name);
+    if (s && 'match' in s) {
+      tx.run(set(part, { attributes: { ...part.attributes, LCSC: s.match.lcsc } }));
+      this.lcscNote = s.match.lcsc === old ? undefined : `LCSC part number ${old} → ${s.match.lcsc}`;
+    } else {
+      this.lcscNote = `LCSC part number ${old} removed (it was for the old ${what})${s && 'missing' in s ? `: ${s.missing}` : ''}`;
+    }
   }
 
   /**

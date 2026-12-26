@@ -301,6 +301,20 @@ describe.skipIf(!findChrome())('editor in the browser', () => {
     }
   });
 
+  it('changes a part\'s variant from the inspector; the footprint follows, and undo', async () => {
+    const { at } = await footprint('R1');
+    await d.click(at[0], at[1]);
+    const variant = () => d.evaluate('__osprey.project.parts.find((p) => p.name === "R1").variant');
+    const before = await variant();
+    const other = (await d.evaluate(`[...document.querySelectorAll('#inspector select[data-field="variant"] option')].map((o) => o.value).find((v) => v !== ${JSON.stringify(before)})`)) as string;
+    await d.choose('#inspector select[data-field="variant"]', other);
+    expect(await variant()).toBe(other);
+    expect((await d.state()).undo).toBe('Set variant of R1');
+    await d.key('Ctrl+z');
+    expect(await variant()).toBe(before);
+    expect(d.problems).toEqual([]);
+  });
+
   it('puts parts in a block from the inspector, outlines it, selects it, and undoes', async () => {
     const r1 = await footprint('R1');
     const r2 = await footprint('R2');

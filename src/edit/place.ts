@@ -118,7 +118,7 @@ export function insertPart(project: O.Project, part: O.Part, component: O.Compon
 }
 
 /** Where new footprints go: 10 mm left of the board outline, below the last one parked there. */
-function parkingSpot(board: O.Board): O.Pt {
+export function parkingSpot(board: O.Board): O.Pt {
   const xs: number[] = [];
   const ys: number[] = [];
   for (const g of board.drawing ?? []) {

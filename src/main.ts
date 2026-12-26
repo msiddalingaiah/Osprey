@@ -2518,6 +2518,35 @@ function propertyFields(o: Owner): { table: HTMLTableElement; covers: Set<string
       lcsc.placeholder = `${fallback} (component's)`;
       lcsc.title = `Empty uses the component's LCSC part number, ${fallback}`;
     }
+    // The package: any variant of the part's component (the footprint follows on the board).
+    const component = editor.index().components.get(p.component);
+    if (component && component.variants.length > 1) {
+      const sel = document.createElement('select');
+      sel.dataset.field = 'variant';
+      sel.setAttribute('aria-label', 'Variant');
+      for (const v of component.variants) {
+        sel.append(new Option(`${v.name || "''"} — ${v.footprint ? componentName(v.footprint) : 'no footprint'}`, v.name));
+      }
+      sel.value = p.variant;
+      sel.title = 'The package: the board footprint changes with it';
+      sel.addEventListener('change', () => {
+        const err = ed.setVariant(p.name, sel.value);
+        if (err) {
+          sel.value = p.variant;
+          flash(err);
+        } else {
+          const lcsc = ed.lcscNote;
+          flash(`${p.name} is now ${sel.value || "''"}${lcsc ? ` · ${lcsc}` : ''}`);
+        }
+        canvas.focus({ preventScroll: true });
+      });
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.append(sel);
+      tr.append(el('th', '', 'Variant'), td);
+      table.append(tr);
+      covers.add('Variant');
+    }
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.dataset.field = 'dnp';

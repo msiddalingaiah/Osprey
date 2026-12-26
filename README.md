@@ -90,6 +90,11 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
 - **Commands** (the verbs): move (drag, or M then click), rotate (R), flip to the other board
   side / mirror in the schematic (F), delete (Del), rename part or net (N), value (V),
   smash/unsmash. Moves snap to the grid (Alt = fine grid). Undo/redo for everything.
+- **Changing a part's package**: the inspector's **Variant** lists the variants of the part's
+  component (0805, 1206…, each with its footprint). Choosing one changes the board footprint in
+  place; pads follow from the pins, and DRC lists traces left on pads that moved. A variant
+  without a footprint takes the part off the board; one with a footprint parks it beside the
+  board if it had none.
 - **Adding parts** (schematic): pick a component from the project's library, a library in the
   user directory, or an Osprey `.ospreylib` or Eagle `.lbr` opened for the session, then click to place each gate. The component, its symbols and
   footprints are copied into the project; the footprint is parked beside the board outline.
@@ -284,8 +289,8 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   and LCSC part number. The pick-and-place list gives each part's centre (the
   middle of its pads, not its footprint's origin), side and rotation. A part's **LCSC part** is
   set in the inspector (C25804…; checked, kept through Eagle export), or comes from its
-  component in the library (see below). Changing a part's value changes its own number to the
-  one for the new value, or removes it when the parts table has none. A number that is a table
+  component in the library (see below). Changing a part's value or variant changes its own
+  number to the one for the new value or package, or removes it when the parts table has none. A number that is a table
   part of another value or package (left from an earlier value, say) is listed as **Wrong**, and
   Assign replaces it (or removes it, when the table has nothing for the part). Parts without one are
   pointed out, as JLCPCB then matches them by hand. The **JLCPCB parts** panel counts the parts

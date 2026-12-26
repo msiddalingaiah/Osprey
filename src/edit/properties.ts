@@ -10,6 +10,7 @@ import type * as O from '../model/types';
 import { apply } from '../geom/transform';
 import { dropIfEmpty, insert, remove, set, type Transaction } from './ops';
 import { labelSegments } from './netlabels';
+import { parkingSpot } from './place';
 import { joinNet } from './wire';
 
 /** Part names are upper case, as Eagle stores them; neither part nor net names have white space. */
@@ -58,6 +59,37 @@ export function setPartValue(project: O.Project, partName: string, value: string
   const fixed = component && !component.userValue && component.gates.length > 0;
   if (fixed) return `${partName}'s value is fixed by its component (${componentName(component.id)}); change the variant instead`;
   if (part.value !== value) tx.run(set(part, { value }));
+  return undefined;
+}
+
+/**
+ * Change a part's variant (its package, Eagle's PACKAGE command) to another of its component's.
+ * Pads follow from the pins through the new variant, so board connections stay right; the
+ * footprint keeps its place, and traces left on pads that moved or went are DRC's to list. A
+ * variant without a footprint takes the part off the board; one with a footprint parks it
+ * beside the board if it had none. A technology the new variant lacks falls back to its first.
+ */
+export function setPartVariant(project: O.Project, partName: string, variant: string, tx: Transaction, index = new ProjectIndex(project)): string | undefined {
+  const part = index.parts.get(partName);
+  if (!part) return `No part named ${partName}`;
+  const component = index.components.get(part.component);
+  if (!component) return `${partName}'s component ${part.component} isn't in the library`;
+  const v = component.variants.find((x) => x.name === variant);
+  if (!v) {
+    const names = component.variants.map((x) => x.name || "''").join(', ');
+    return `${componentName(component.id)} has no variant ${variant || "''"} (it has ${names})`;
+  }
+  if (part.variant === variant) return undefined;
+  tx.run(set(part, { variant }));
+  const techs = Object.keys(v.technologies ?? { '': {} });
+  const tech = part.technology ?? '';
+  if (!techs.includes(tech)) tx.run(set(part, { technology: techs[0] || undefined }));
+  const board = project.board;
+  if (board) {
+    const fp = board.footprints.find((f) => f.part === partName);
+    if (!v.footprint && fp) tx.run(remove(board.footprints, fp));
+    else if (v.footprint && !fp) tx.run(insert(board.footprints, { part: partName, at: parkingSpot(board) }));
+  }
   return undefined;
 }
 
