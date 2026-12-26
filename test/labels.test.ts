@@ -27,6 +27,19 @@ describe('arrange labels', () => {
     });
   }
 
+  it('moves a spun label clear but keeps it turned (an IC name showing pin 1)', () => {
+    const p = readProject(load('wwvbfind'));
+    const f = p.board!.footprints.find((x) => x.labels?.some((l) => l.attr === 'NAME'))!;
+    const l = f.labels!.find((x) => x.attr === 'NAME')!;
+    // Turned upside down on purpose, and dropped on its own pads.
+    Object.assign(l, { at: [...f.at], rot: 180, spin: true });
+    const r = new Editor(p, () => {}).arrangeLabels();
+    expect(r.moved).toContain(`${f.part} name`);
+    expect(l.at).not.toEqual(f.at);
+    expect(l.rot).toBe(180);
+    expect(l.spin).toBe(true);
+  });
+
   it('leaves autoplaced boards with nothing to move (Place arranges labels too)', () => {
     for (const name of ['wwvbfind-placed', 'wwvbfind2-placed']) {
       // Nothing moves again (a label with no clear spot near its part stays crowded).

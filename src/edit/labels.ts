@@ -212,10 +212,12 @@ export function arrangeLabels(project: O.Project, tx: Transaction, index = new P
     const w = lineWidth(it.text, it.label.size);
     const h = it.label.size;
     let best: { at: Point; rot: number; cost: number; v: number } | undefined;
+    // A spun label was turned on purpose (an IC's name showing pin 1): it moves, but keeps its rotation.
+    const spun = it.label.spin ? it.label.rot ?? 0 : undefined;
     for (const reach of REACH) {
       const region = grow(it.partBox, reach);
-      for (const rot of [0, 90]) {
-        const [hw, hh] = rot ? [h / 2, w / 2] : [w / 2, h / 2];
+      for (const rot of spun !== undefined ? [spun] : [0, 90]) {
+        const [hw, hh] = rot % 180 ? [h / 2, w / 2] : [w / 2, h / 2];
         for (let x = region.minX + hw; x <= region.maxX - hw + 1e-9; x += STEP) {
           for (let y = region.minY + hh; y <= region.maxY - hh + 1e-9; y += STEP) {
             const r = { minX: x - hw, minY: y - hh, maxX: x + hw, maxY: y + hh };
@@ -227,7 +229,7 @@ export function arrangeLabels(project: O.Project, tx: Transaction, index = new P
             for (const o of others) if (o.placement !== it.f) nearest = Math.min(nearest, rectGap(r, o.box));
             // Centred on the part along one axis looks tidier.
             const off = Math.min(Math.abs(x - (it.partBox.minX + it.partBox.maxX) / 2), Math.abs(y - (it.partBox.minY + it.partBox.maxY) / 2));
-            const cost = own + (nearest < own + 0.2 ? 3 + own - nearest : 0) + (rot ? 0.3 : 0) + 0.2 * off;
+            const cost = own + (nearest < own + 0.2 ? 3 + own - nearest : 0) + (rot && spun === undefined ? 0.3 : 0) + 0.2 * off;
             if (!best || v < best.v - 1e-9 || (Math.abs(v - best.v) <= 1e-9 && cost < best.cost)) best = { at: { x, y }, rot, cost, v };
           }
         }
@@ -246,7 +248,7 @@ export function arrangeLabels(project: O.Project, tx: Transaction, index = new P
     if (!it.f.smashed && !it.f.labels?.length) smash(project, it.f, tx, index);
     const label = it.f.labels!.find((l) => l.attr === it.attr)!;
     const at: O.Pt = [Math.round(best.at.x * 1e4) / 1e4, Math.round(best.at.y * 1e4) / 1e4];
-    tx.run(set(label, { at, rot: best.rot || undefined, align: 'center', spin: undefined }));
+    tx.run(set(label, spun !== undefined ? { at, align: 'center' } : { at, rot: best.rot || undefined, align: 'center', spin: undefined }));
     it.r = labelBox(label, it.text);
     it.obstacle = { r: it.r, kind: 'text', side: it.side, owner: label };
     grid.add(it.obstacle);

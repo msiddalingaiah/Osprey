@@ -285,6 +285,8 @@ export interface GraphicPatch {
   rot?: number;
   /** A text read from the other side (bottom-side silkscreen). */
   mirror?: boolean;
+  /** A text shown at its rotation all four ways round, not flipped to read upright. */
+  spin?: boolean;
 }
 
 /** Change a graphic's layer, width, radius, or a text's wording, size, ratio, rotation or mirroring. Returns an error message, or undefined. */
@@ -325,6 +327,10 @@ export function setGraphic(g: O.Graphic, patch: GraphicPatch, tx: Transaction): 
   if (patch.mirror !== undefined) {
     if (!('text' in g)) return 'Only a text can be mirrored here';
     out.mirror = patch.mirror || undefined;
+  }
+  if (patch.spin !== undefined) {
+    if (!('text' in g)) return 'Only a text can spin';
+    out.spin = patch.spin || undefined;
   }
   tx.run(set(g, out));
   return undefined;

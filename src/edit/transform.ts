@@ -60,6 +60,8 @@ export function docOf(t: Target): 'schematic' | 'board' {
 interface Ctx {
   E: Transform;
   mirrored: boolean;
+  /** E turns things (a rotation, not just a move or a mirror). */
+  turns: boolean;
   tx: Transaction;
 }
 
@@ -95,7 +97,8 @@ function turnedDirection(E: Transform, rot: number | undefined, step: number): n
 
 /** Apply edit transform E to targets (schematic and/or board) inside `tx`. */
 export function transformTargets(project: O.Project, targets: Target[], E: Transform, tx: Transaction, index = new ProjectIndex(project)): void {
-  const c: Ctx = { E, mirrored: isMirrored(E), tx };
+  const turn = composeRotation(E, rotation(0, false));
+  const c: Ctx = { E, mirrored: isMirrored(E), turns: turn.angle !== 0 && !turn.mirror, tx };
   const moved = targets.filter(isEditable);
   const placements = new Set<object>(moved.flatMap((t) => (t.kind === 'gate' ? [t.gate] : t.kind === 'footprint' ? [t.footprint] : [])));
 
@@ -128,10 +131,10 @@ export function transformTargets(project: O.Project, targets: Target[], E: Trans
       case 'trace': moveLine(t.trace, c, true); break;
       case 'via': c.tx.run(set(t.via, { at: at(E, t.via.at) })); break;
       case 'pour': movePolygon(t.pour, c, true); break;
-      case 'drawing': moveGraphic(t.graphic, c, t.doc === 'board'); break;
+      case 'drawing': moveGraphic(t.graphic, c, t.doc === 'board', true); break;
       case 'label':
         // A label moves with its part when both are selected.
-        if (!placements.has(t.placement)) moveLabel(t.label, c, t.doc === 'board');
+        if (!placements.has(t.placement)) moveLabel(t.label, c, t.doc === 'board', true);
         break;
       case 'pin': c.tx.run(set(t.pin, { at: at(E, t.pin.at), rot: turnedDirection(E, t.pin.rot, 90) })); break;
       case 'pad': c.tx.run(set(t.pad, { at: at(E, t.pad.at), rot: turnedDirection(E, t.pad.rot, 0) })); break;
@@ -243,12 +246,19 @@ function moveLine(w: O.Wire | O.LineShape, c: Ctx, board: boolean): void {
   c.tx.run(set(w, patch));
 }
 
-function moveText(t: { at: O.Pt; rot?: number; mirror?: boolean; spin?: boolean; layer: string }, c: Ctx, board: boolean): void {
-  c.tx.run(set(t, { at: at(c.E, t.at), ...turned(c.E, t.rot, t.mirror, t.spin), layer: flipLayer(t.layer, c, board) }));
+/**
+ * Move and turn a text by E. On the board, a text turned by itself (not with its part) is
+ * spun: it shows the rotation it was given, all four ways round, instead of being flipped to
+ * read upright (Eagle's rule for text without spin). That's what makes an IC's name show
+ * which way its pin 1 is. A text already spun keeps turning with its part.
+ */
+function moveText(t: { at: O.Pt; rot?: number; mirror?: boolean; spin?: boolean; layer: string }, c: Ctx, board: boolean, direct = false): void {
+  const spin = board && direct && c.turns ? { spin: true } : {};
+  c.tx.run(set(t, { at: at(c.E, t.at), ...turned(c.E, t.rot, t.mirror, t.spin), layer: flipLayer(t.layer, c, board), ...spin }));
 }
 
-function moveLabel(l: O.Label, c: Ctx, board: boolean): void {
-  moveText(l, c, board);
+function moveLabel(l: O.Label, c: Ctx, board: boolean, direct = false): void {
+  moveText(l, c, board, direct);
 }
 
 function movePolygon(p: O.PolygonShape, c: Ctx, board: boolean): void {
@@ -259,10 +269,10 @@ function movePolygon(p: O.PolygonShape, c: Ctx, board: boolean): void {
   c.tx.run(set(p, { polygon: pts, layer: flipLayer(p.layer, c, board) }));
 }
 
-function moveGraphic(g: O.Graphic, c: Ctx, board: boolean): void {
+function moveGraphic(g: O.Graphic, c: Ctx, board: boolean, direct = false): void {
   if ('line' in g) moveLine(g, c, board);
   else if ('polygon' in g) movePolygon(g, c, board);
-  else if ('text' in g) moveText(g, c, board);
+  else if ('text' in g) moveText(g, c, board, direct);
   else if ('circle' in g) c.tx.run(set(g, { circle: at(c.E, g.circle), layer: flipLayer(g.layer, c, board) }));
   else if ('hole' in g) c.tx.run(set(g, { hole: at(c.E, g.hole) }));
   else if ('rect' in g) {

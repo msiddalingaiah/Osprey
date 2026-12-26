@@ -12,9 +12,10 @@ import { setPartVariant, supplyReason } from '../src/edit/properties';
 import { mirrorAbout, rotationAbout, transformTargets, translation } from '../src/edit/transform';
 import { netPads, ProjectIndex } from '../src/model/derive';
 import { writeProject } from '../src/model/file';
-import { padPosition, pinPosition } from '../src/model/geometry';
+import { padPosition, pinPosition, rotation } from '../src/model/geometry';
 import { importEagle } from '../src/model/import-eagle';
 import type * as O from '../src/model/types';
+import { readableText } from '../src/scene/builder';
 import type { Target } from '../src/scene/types';
 
 const raw = (name: string) => readFileSync(join(__dirname, '..', 'samples', 'eagle', name), 'utf8');
@@ -126,6 +127,47 @@ describe('board geometry', () => {
     expect(f.at[0]).toBeCloseTo(3.81);
   });
 });
+
+describe('text rotation on the board', () => {
+  const shown = (l: O.Label) => readableText(rotation(l.rot, l.mirror, l.spin), l.align ?? 'bottom-left', 'board').angle;
+
+  it('a board label turned by itself spins: it shows all four ways round', () => {
+    const f = fp('IC1');
+    const v = f.labels!.find((l) => l.attr === 'VALUE')!;
+    const label: Target = { kind: 'label', doc: 'board', placement: f, label: v };
+    // A plain move doesn't spin it.
+    run((t) => transformTargets(p, [label], translation(1.27, 0), t));
+    expect(v.spin).toBeUndefined();
+    const seen = new Set<number>();
+    for (let i = 0; i < 4; i++) {
+      run((t) => transformTargets(p, [label], rotationAbout({ x: v.at[0], y: v.at[1] }, 1), t));
+      expect(v.spin).toBe(true);
+      seen.add(shown(v));
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual([0, 90, 180, 270]);
+  });
+
+  it('turning a part leaves its unspun labels reading upright, and turns spun ones with it', () => {
+    const f = fp('IC1');
+    const [a, b] = f.labels!;
+    run((t) => setLabelSpin(b!, t));
+    const before = shown(a!);
+    run((t) => transformTargets(p, [fpT('IC1')], rotationAbout({ x: f.at[0], y: f.at[1] }, 2), t));
+    expect(a!.spin).toBeUndefined();
+    expect(shown(a!)).toBe(before); // 180° on: flipped back upright
+    expect(b!.spin).toBe(true);
+  });
+
+  it('schematic text keeps reading upright', () => {
+    const g = sheet().gates.find((x) => x.labels?.length)!;
+    const l = g.labels![0]!;
+    const label: Target = { kind: 'label', doc: 'schematic', placement: g, label: l };
+    run((t) => transformTargets(p, [label], rotationAbout({ x: l.at[0], y: l.at[1] }, 2), t));
+    expect(l.spin).toBeUndefined();
+  });
+});
+
+const setLabelSpin = (l: O.Label, t: Transaction) => t.run({ apply: () => (l.spin = true), revert: () => delete l.spin });
 
 describe('schematic geometry', () => {
   it('moving a gate drags the wires on its pins; undo restores', () => {

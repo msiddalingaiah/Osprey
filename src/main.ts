@@ -2740,7 +2740,17 @@ function fieldTable() {
     sel.addEventListener('change', () => done(commit(sel.value), label, sel));
     row(label, sel);
   };
-  return { table, text, area, choice };
+  const check = (label: string, field: string, value: boolean, title: string, commit: (v: boolean) => string | undefined) => {
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.dataset.field = field;
+    cb.checked = value;
+    cb.title = title;
+    cb.setAttribute('aria-label', label);
+    cb.addEventListener('change', () => done(commit(cb.checked), label, cb));
+    row(label, cb);
+  };
+  return { table, text, area, choice, check };
 }
 
 /** A number typed in mm ("1.2" or "1.2 mm"); NaN when it isn't one. */
@@ -4231,6 +4241,8 @@ function graphicFields(target: Extract<Target, { kind: 'drawing' }>): { table: H
     // The stroke width: the size times the ratio (manufacturers want silkscreen strokes of about 0.15 mm or more).
     f.text('Ratio (%)', 'ratio', String(g.ratio ?? 8), (v) => ed.setGraphic(g, { ratio: Number(v.replace(/%$/, '')) }, 'Text ratio'));
     f.text('Rotation (°)', 'rot', String(g.rot ?? 0), (v) => ed.setGraphic(g, { rot: Number(v.replace(/°$/, '')) }, 'Text rotation'));
+    // Without spin, text at 180° or 270° is flipped to read upright (as Eagle draws it).
+    if (board) f.check('Spin', 'spin', !!g.spin, 'Show the text at its rotation all four ways round, not flipped to read upright', (v) => ed.setGraphic(g, { spin: v }, 'Text spin'));
   }
   if ('layer' in g) {
     const layers = board

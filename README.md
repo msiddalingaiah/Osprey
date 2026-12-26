@@ -252,6 +252,10 @@ native model (see [docs/format.md](docs/format.md)). Eagle files are imported in
   the text, size, ratio (stroke width as a percentage of the size: the default 1.27 mm at 15% gives
   0.19 mm strokes), rotation, layer (silkscreen, document, fab) and position. Text is plotted into
   the silkscreen Gerbers; strokes thinner than 0.15 mm are reported when making CAM files.
+  Text at 180° or 270° is flipped to read upright, as in Eagle, unless it spins. On the board,
+  R on a text or a smashed name or value spins it, so it shows all four ways round: an IC's
+  name can show which way pin 1 is. A spun label keeps turning with its part; labels never
+  turned by themselves stay upright. The inspector's **Spin** sets it for a board text.
 - **Drawing and editing pours** (board): the **Pour** button draws one: click the corners
   (45° edges; / for any angle), and click the first corner, double-click or press Enter to
   close it. The first click on copper picks the net (otherwise the last one used, or GND); L
